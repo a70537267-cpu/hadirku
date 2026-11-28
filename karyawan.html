@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -48,6 +49,11 @@
         body {
             font-family: 'Inter', sans-serif;
             background-color: #f8fafc;
+        }
+        button, label {
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: manipulation;
         }
         .leaflet-container {
             z-index: 10 !important;
@@ -105,7 +111,7 @@
                     </div>
                 </div>
 
-                <button type="button" onclick="completeFirstTimeLogin()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-200 transition flex items-center justify-center gap-2 cursor-pointer">
+                <button type="button" onclick="completeFirstTimeLogin()" class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-200 transition flex items-center justify-center gap-2 cursor-pointer select-none">
                     <i class="fa-solid fa-right-to-bracket"></i>
                     <span>Masuk & Aktifkan Pantauan GPS</span>
                 </button>
@@ -480,7 +486,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
-                    <textarea id="input-sb-key" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+                    <textarea id="input-sb-key" rows="3" placeholder="sb_publishable_... atau eyJhbGciOiJIUzI1NiIs..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
                     <button type="button" onclick="disconnectSupabase()" class="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">
@@ -501,11 +507,10 @@
     <script>
         /**
          * ============================================================================
-         * HADIRKU KARYAWAN - LOGIN OTOMATIS + LIVE GPS + SUPABASE CLOUD READY
+         * HADIRKU KARYAWAN - LOGIN OTOMATIS + LIVE GPS + SUPABASE CLOUD (LENGKAP)
          * ============================================================================
          */
 
-        // OPSIONAL: Tempel URL & Anon Key Supabase di sini jika ingin ditanam permanen di file
         const SUPABASE_DEFAULT_CONFIG = {
             url: '',
             anonKey: ''
@@ -600,7 +605,6 @@
         let gpsWatchId = null;
         let gpsInitTimeout = null;
         let heartbeatTimer = null;
-        let isLiveSharing = true;
         let lastBroadcastAt = 0;
         let lastGeocodeCoords = { lat: null, lng: null };
         let hasCenteredUserOnce = false;
@@ -756,9 +760,7 @@
                 label.textContent = connected ? 'Supabase Cloud' : 'Mode Lokal';
             }
             if (dot) {
-                dot.className = connected
-                    ? 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse'
-                    : 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
             }
         }
 
@@ -835,5 +837,937 @@
         }
 
         function logoutEmployeeSession() {
-// ... existing code ... -->
+            if (heartbeatTimer) {
+                clearInterval(heartbeatTimer);
+                heartbeatTimer = null;
+            }
+            if (gpsWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(gpsWatchId);
+                gpsWatchId = null;
+            }
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(t => t.stop());
+                mediaStream = null;
+            }
+            stopSimulatedCamera();
+            safeRemoveItem(STORAGE_KEYS.employee);
+            employee = null;
+
+            closeModal('profile-modal');
+            document.getElementById('emp-header').classList.add('hidden');
+            document.getElementById('emp-main').classList.add('hidden');
+            document.getElementById('emp-footer').classList.add('hidden');
+            document.getElementById('employee-login-screen').classList.remove('hidden');
+            showToast('Silakan masuk dengan akun karyawan lain.', 'info');
+        }
+
+        // --- JAM REAL-TIME ---
+        function startLiveClock() {
+            if (clockInterval) clearInterval(clockInterval);
+            const updateClock = () => {
+                const now = new Date();
+                const dateEl = document.getElementById('live-date');
+                const clockEl = document.getElementById('live-clock');
+                if (dateEl) {
+                    dateEl.textContent = now.toLocaleDateString('id-ID', {
+                        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                    });
+                }
+                if (clockEl) {
+                    clockEl.textContent = now.toTimeString().split(' ')[0];
+                }
+            };
+            updateClock();
+            clockInterval = setInterval(updateClock, 1000);
+        }
+
+        // --- KAMERA SELFIE ---
+        async function initCamera() {
+            stopSimulatedCamera();
+            if (cameraInitTimeout) clearTimeout(cameraInitTimeout);
+
+            const video = document.getElementById('camera-video');
+            const fallbackMsg = document.getElementById('camera-fallback-msg');
+            const statusPill = document.getElementById('camera-status-pill');
+            if (!video || !fallbackMsg || !statusPill) return;
+
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                fallbackMsg.classList.remove('hidden');
+                statusPill.textContent = 'Kamera Terbatas';
+                statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+                return;
+            }
+
+            statusPill.textContent = 'Menyiapkan...';
+            cameraInitTimeout = setTimeout(() => {
+                if (!mediaStream && !isSimulatedCamera) {
+                    fallbackMsg.classList.remove('hidden');
+                    statusPill.textContent = 'Kamera Terbatas';
+                    statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+                }
+            }, 4000);
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+                    audio: false
+                });
+                clearTimeout(cameraInitTimeout);
+                mediaStream = stream;
+                video.srcObject = mediaStream;
+                video.classList.remove('hidden');
+                fallbackMsg.classList.add('hidden');
+                isSimulatedCamera = false;
+                video.classList.toggle('-scale-x-100', facingMode === 'user');
+
+                statusPill.textContent = 'Kamera Aktif';
+                statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+            } catch (err) {
+                clearTimeout(cameraInitTimeout);
+                fallbackMsg.classList.remove('hidden');
+                statusPill.textContent = 'Kamera Terbatas';
+                statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+            }
+        }
+
+        function switchCamera() {
+            if (isSimulatedCamera) {
+                showToast('Matikan simulasi terlebih dahulu untuk memutar kamera fisik.', 'info');
+                return;
+            }
+            facingMode = facingMode === 'user' ? 'environment' : 'user';
+            retakePhoto();
+            initCamera();
+        }
+
+        function toggleSimulatedCamera() {
+            if (isSimulatedCamera) {
+                retakePhoto();
+                initCamera();
+                showToast('Beralih ke kamera perangkat asli.', 'info');
+            } else {
+                activateSimulatedCamera();
+            }
+        }
+
+        function activateSimulatedCamera() {
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+
+            isSimulatedCamera = true;
+            const video = document.getElementById('camera-video');
+            const simCanvas = document.getElementById('sim-camera-canvas');
+            const fallbackMsg = document.getElementById('camera-fallback-msg');
+            const statusPill = document.getElementById('camera-status-pill');
+
+            video.classList.add('hidden');
+            fallbackMsg.classList.add('hidden');
+            simCanvas.classList.remove('hidden');
+
+            statusPill.textContent = 'Kamera Virtual';
+            statusPill.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200';
+
+            const ctx = simCanvas.getContext('2d');
+            let frame = 0;
+
+            const renderSimFrame = () => {
+                if (!isSimulatedCamera) return;
+                frame++;
+
+                const grad = ctx.createLinearGradient(0, 0, 640, 480);
+                grad.addColorStop(0, '#1e293b');
+                grad.addColorStop(1, '#0f172a');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, 640, 480);
+
+                const offsetY = Math.sin(frame * 0.05) * 4;
+                ctx.fillStyle = '#059669';
+                ctx.beginPath();
+                ctx.ellipse(320, 430 + offsetY, 145, 110, 0, Math.PI, 0);
+                ctx.fill();
+
+                ctx.fillStyle = '#fde68a';
+                ctx.fillRect(298, 285 + offsetY, 44, 45);
+                ctx.beginPath();
+                ctx.arc(320, 225 + offsetY, 68, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#1e1b4b';
+                ctx.beginPath();
+                ctx.arc(320, 212 + offsetY, 70, Math.PI, 0);
+                ctx.fill();
+
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(296, 220 + offsetY, 6, 0, Math.PI * 2);
+                ctx.arc(344, 220 + offsetY, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(320, 238 + offsetY, 22, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(5, 150, 105, 0.9)';
+                ctx.beginPath();
+                ctx.roundRect(16, 16, 175, 28, 8);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px Inter, sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText('● VIRTUAL SELFIE CAM', 28, 34);
+
+                simAnimationFrame = requestAnimationFrame(renderSimFrame);
+            };
+
+            renderSimFrame();
+            showToast('Kamera Virtual aktif. Klik "Ambil Foto Selfie".', 'info');
+        }
+
+        function stopSimulatedCamera() {
+            isSimulatedCamera = false;
+            if (simAnimationFrame) {
+                cancelAnimationFrame(simAnimationFrame);
+                simAnimationFrame = null;
+            }
+            const simCanvas = document.getElementById('sim-camera-canvas');
+            if (simCanvas) simCanvas.classList.add('hidden');
+        }
+
+        function handleManualPhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() { applyWatermarkAndSave(img, false); };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function captureSelfie() {
+            const video = document.getElementById('camera-video');
+            const simCanvas = document.getElementById('sim-camera-canvas');
+
+            if (isSimulatedCamera) {
+                applyWatermarkAndSave(simCanvas, false);
+                return;
+            }
+            if (!mediaStream || video.readyState < 2) {
+                showToast('Kamera belum siap. Aktifkan mode "Simulasi" atau unggah foto.', 'warning');
+                return;
+            }
+            applyWatermarkAndSave(video, facingMode === 'user');
+        }
+
+        function applyWatermarkAndSave(sourceElement, shouldMirror) {
+            const canvas = document.getElementById('capture-canvas');
+            const width = 640;
+            const height = 480;
+            canvas.width = width;
+            canvas.height = height;
+
+            const ctx = canvas.getContext('2d');
+            ctx.save();
+            if (shouldMirror) {
+                ctx.translate(width, 0);
+                ctx.scale(-1, 1);
+            }
+            ctx.drawImage(sourceElement, 0, 0, width, height);
+            ctx.restore();
+
+            const barHeight = 88;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(0, height - barHeight, width, barHeight);
+            ctx.fillStyle = '#10b981';
+            ctx.fillRect(0, height - barHeight, width, 4);
+
+            const now = new Date();
+            const timestampStr = now.toLocaleDateString('id-ID', {
+                day: '2-digit', month: 'short', year: 'numeric'
+            }) + ' • ' + now.toTimeString().split(' ')[0] + ' WIB';
+
+            const coordStr = currentGPS.lat !== null
+                ? `${currentGPS.lat.toFixed(5)}, ${currentGPS.lng.toFixed(5)} (${currentGPS.distance}m)`
+                : 'Koordinat GPS belum terkunci';
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 16px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${employee.name} (${employee.id})`, 18, height - 56);
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '500 13px Inter, sans-serif';
+            ctx.fillText(`Waktu: ${timestampStr}`, 18, height - 34);
+            ctx.fillText(`Lokasi: ${coordStr}`, 18, height - 14);
+
+            ctx.fillStyle = currentGPS.isInside ? '#10b981' : '#f59e0b';
+            ctx.beginPath();
+            ctx.roundRect(width - 165, height - 62, 148, 30, 7);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(currentGPS.isInside ? '✓ DALAM RADIUS' : '⚠ LUAR RADIUS', width - 91, height - 43);
+
+            capturedPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+
+            const previewImg = document.getElementById('photo-preview');
+            previewImg.src = capturedPhotoDataUrl;
+            previewImg.classList.remove('hidden');
+            document.getElementById('camera-video').classList.add('hidden');
+            document.getElementById('sim-camera-canvas').classList.add('hidden');
+            document.getElementById('face-guide-overlay').classList.add('hidden');
+            document.getElementById('camera-fallback-msg').classList.add('hidden');
+            document.getElementById('btn-capture').classList.add('hidden');
+            document.getElementById('btn-retake').classList.remove('hidden');
+
+            showToast('Foto selfie berhasil diambil & diberi stempel GPS!', 'success');
+        }
+
+        function retakePhoto() {
+            capturedPhotoDataUrl = null;
+            document.getElementById('photo-preview').classList.add('hidden');
+            document.getElementById('face-guide-overlay').classList.remove('hidden');
+            if (isSimulatedCamera) {
+                document.getElementById('sim-camera-canvas').classList.remove('hidden');
+            } else if (mediaStream) {
+                document.getElementById('camera-video').classList.remove('hidden');
+            }
+            document.getElementById('btn-retake').classList.add('hidden');
+            document.getElementById('btn-capture').classList.remove('hidden');
+        }
+
+        // --- PELACAKAN GPS REAL-TIME & PETA LEAFLET ---
+        function initMap() {
+            if (typeof L === 'undefined' || !document.getElementById('map')) return;
+            map = L.map('map').setView([officeConfig.lat, officeConfig.lng], 15);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(map);
+            updateOfficeOnMap();
+        }
+
+        function updateOfficeOnMap() {
+            const labelEl = document.getElementById('office-target-label');
+            if (labelEl) {
+                labelEl.textContent = `Target: ${officeConfig.name} (Radius ${officeConfig.radius}m)`;
+            }
+            if (!map || typeof L === 'undefined') return;
+
+            if (officeMarker) map.removeLayer(officeMarker);
+            if (officeCircle) map.removeLayer(officeCircle);
+
+            const officeIcon = L.divIcon({
+                className: 'office-pin',
+                html: `<div class="w-8 h-8 rounded-full bg-brand-600 border-2 border-white shadow-md text-white flex items-center justify-center text-xs"><i class="fa-solid fa-building"></i></div>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+
+            officeMarker = L.marker([officeConfig.lat, officeConfig.lng], { icon: officeIcon })
+                .bindPopup(`<b>${officeConfig.name}</b><br>Radius WFO: ${officeConfig.radius}m`)
+                .addTo(map);
+
+            officeCircle = L.circle([officeConfig.lat, officeConfig.lng], {
+                color: '#4f46e5',
+                fillColor: '#6366f1',
+                fillOpacity: 0.14,
+                weight: 2,
+                radius: officeConfig.radius
+            }).addTo(map);
+        }
+
+        function calculateHaversineDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371e3;
+            const phi1 = lat1 * Math.PI / 180;
+            const phi2 = lat2 * Math.PI / 180;
+            const deltaPhi = (lat2 - lat1) * Math.PI / 180;
+            const deltaLambda = (lon2 - lon1) * Math.PI / 180;
+
+            const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+                      Math.cos(phi1) * Math.cos(phi2) *
+                      Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return Math.round(R * c);
+        }
+
+        function startRealtimeGPSWatcher(recenter = false) {
+            const refreshIcon = document.getElementById('gps-refresh-icon');
+            if (refreshIcon) refreshIcon.classList.add('fa-spin');
+            if (recenter) hasCenteredUserOnce = false;
+            if (gpsInitTimeout) clearTimeout(gpsInitTimeout);
+
+            if (!navigator.geolocation) {
+                if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+                simulateGPSLocation('inside', true);
+                return;
+            }
+
+            if (gpsWatchId !== null) {
+                navigator.geolocation.clearWatch(gpsWatchId);
+                gpsWatchId = null;
+            }
+
+            gpsInitTimeout = setTimeout(() => {
+                if (currentGPS.lat === null) {
+                    if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+                    simulateGPSLocation('inside', true);
+                }
+            }, 4000);
+
+            gpsWatchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    clearTimeout(gpsInitTimeout);
+                    if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+                    setGPSCoordinates(
+                        position.coords.latitude,
+                        position.coords.longitude,
+                        Math.round(position.coords.accuracy || 15),
+                        false
+                    );
+                },
+                () => {
+                    clearTimeout(gpsInitTimeout);
+                    if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+                    if (currentGPS.lat === null) {
+                        simulateGPSLocation('inside', true);
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        function refreshGPS() {
+            hasCenteredUserOnce = false;
+            startRealtimeGPSWatcher(true);
+            if (currentGPS.lat !== null && map) {
+                map.setView([currentGPS.lat, currentGPS.lng], 16, { animate: true });
+                broadcastLiveLocation(true);
+            }
+        }
+
+        function simulateGPSLocation(mode, silent = false) {
+            if (gpsWatchId !== null && navigator.geolocation) {
+                navigator.geolocation.clearWatch(gpsWatchId);
+                gpsWatchId = null;
+            }
+            hasCenteredUserOnce = false;
+
+            if (mode === 'inside') {
+                const offsetLat = (Math.random() - 0.5) * 0.0003;
+                const offsetLng = (Math.random() - 0.5) * 0.0003;
+                setGPSCoordinates(officeConfig.lat + offsetLat, officeConfig.lng + offsetLng, 12, true);
+                if (!silent) showToast('Simulasi GPS: Posisi berada di dalam radius kantor.', 'success');
+            } else {
+                setGPSCoordinates(officeConfig.lat + 0.0065, officeConfig.lng + 0.0055, 18, true);
+                if (!silent) showToast('Simulasi GPS: Posisi berada di luar radius kantor.', 'warning');
+            }
+        }
+
+        function setGPSCoordinates(lat, lng, accuracy, isSimulated) {
+            const distance = calculateHaversineDistance(lat, lng, officeConfig.lat, officeConfig.lng);
+            const isInside = distance <= officeConfig.radius;
+
+            const prevAddress = currentGPS.address;
+            const movedFar = lastGeocodeCoords.lat === null ||
+                calculateHaversineDistance(lat, lng, lastGeocodeCoords.lat, lastGeocodeCoords.lng) > 50;
+
+            currentGPS = {
+                lat, lng, accuracy, distance, isInside, isSimulated,
+                address: isSimulated
+                    ? (isInside ? `${officeConfig.name} (Simulasi Lokasi)` : 'Area Luar Kantor - Grogol, Sukoharjo, Jawa Tengah')
+                    : (!movedFar && prevAddress ? prevAddress : `Koordinat ${lat.toFixed(5)}, ${lng.toFixed(5)}`)
+            };
+
+            document.getElementById('gps-coords-text').textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            document.getElementById('gps-distance-text').textContent = distance >= 1000
+                ? `${(distance / 1000).toFixed(2)} km`
+                : `${distance} meter`;
+            document.getElementById('gps-address-text').innerHTML = `
+                <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 shrink-0"></i>
+                <span>${currentGPS.address}</span>
+            `;
+
+            evaluateGeofence();
+            updateUserMarkerOnMap(lat, lng, accuracy);
+            broadcastLiveLocation(false);
+
+            if (!isSimulated && movedFar) {
+                lastGeocodeCoords = { lat, lng };
+                fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=16`)
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data && data.display_name) {
+                            currentGPS.address = data.display_name;
+                            document.getElementById('gps-address-text').innerHTML = `
+                                <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 shrink-0"></i>
+                                <span>${currentGPS.address}</span>
+                            `;
+                            broadcastLiveLocation(true);
+                        }
+                    })
+                    .catch(() => {});
+            }
+        }
+
+        function broadcastLiveLocation(force = false) {
+            if (!employee || currentGPS.lat === null || currentGPS.lng === null) return;
+
+            const nowMs = Date.now();
+            if (!force && (nowMs - lastBroadcastAt) < 4000) return;
+            lastBroadcastAt = nowMs;
+
+            const workMode = document.getElementById('work-mode')?.value || 'WFO';
+            const livePayload = {
+                emp_id: employee.id,
+                emp_name: employee.name,
+                emp_role: employee.role,
+                work_mode: workMode,
+                lat: currentGPS.lat,
+                lng: currentGPS.lng,
+                accuracy: currentGPS.accuracy || 15,
+                distance: currentGPS.distance || 0,
+                is_inside: currentGPS.isInside,
+                address: currentGPS.address,
+                is_tracking: true,
+                updated_at: new Date().toISOString()
+            };
+
+            const localLiveMap = safeParseJSON(safeGetItem(STORAGE_KEYS.liveLocations), {});
+            localLiveMap[employee.id] = livePayload;
+            safeSetItem(STORAGE_KEYS.liveLocations, JSON.stringify(localLiveMap));
+
+            if (localBus) {
+                try {
+                    localBus.postMessage({ type: 'LIVE_UPDATE', payload: livePayload });
+                } catch (e) {}
+            }
+
+            if (isSupabaseConnected && supabaseClient) {
+                supabaseClient
+                    .from('live_locations')
+                    .upsert(livePayload, { onConflict: 'emp_id' })
+                    .then(() => {})
+                    .catch(() => {});
+            }
+        }
+
+        function evaluateGeofence() {
+            if (currentGPS.distance === null) return;
+            const badge = document.getElementById('geofence-badge');
+            const workMode = document.getElementById('work-mode').value;
+
+            if (currentGPS.isInside) {
+                badge.textContent = `✓ Dalam Radius (${currentGPS.distance}m)`;
+                badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700';
+            } else if (workMode !== 'WFO') {
+                badge.textContent = `✓ Diizinkan (${workMode})`;
+                badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700';
+            } else {
+                badge.textContent = `⚠ Luar Radius (${currentGPS.distance}m)`;
+                badge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+            }
+        }
+
+        function updateUserMarkerOnMap(lat, lng, accuracy = 15) {
+            if (!map || typeof L === 'undefined') return;
+
+            if (userAccuracyCircle) {
+                userAccuracyCircle.setLatLng([lat, lng]);
+                userAccuracyCircle.setRadius(Math.min(accuracy, 150));
+            } else {
+                userAccuracyCircle = L.circle([lat, lng], {
+                    color: '#10b981',
+                    fillColor: '#34d399',
+                    fillOpacity: 0.15,
+                    weight: 1,
+                    radius: Math.min(accuracy, 150)
+                }).addTo(map);
+            }
+
+            if (userMarker) {
+                userMarker.setLatLng([lat, lng]);
+                userMarker.setPopupContent(`<b>Posisi Anda</b><br>Jarak ke kantor: ${currentGPS.distance}m`);
+            } else {
+                const userIcon = L.divIcon({
+                    className: 'user-pin',
+                    html: `<div class="w-8 h-8 rounded-full bg-emerald-500 border-2 border-white shadow-lg text-white flex items-center justify-center text-xs"><i class="fa-solid fa-user"></i></div>`,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16]
+                });
+
+                userMarker = L.marker([lat, lng], { icon: userIcon })
+                    .bindPopup(`<b>Posisi Anda</b><br>Jarak ke kantor: ${currentGPS.distance}m`)
+                    .addTo(map);
+            }
+
+            if (!hasCenteredUserOnce) {
+                hasCenteredUserOnce = true;
+                const bounds = L.latLngBounds([[officeConfig.lat, officeConfig.lng], [lat, lng]]);
+                map.fitBounds(bounds, { padding: [45, 45], maxZoom: 16 });
+            }
+        }
+
+        // --- SUBMIT PRESENSI (SUPABASE CLOUD / LOKAL) ---
+        async function submitAttendance(type) {
+            if (!capturedPhotoDataUrl) {
+                showToast('Harap ambil foto selfie terlebih dahulu!', 'error');
+                return;
+            }
+            if (currentGPS.lat === null || currentGPS.lng === null) {
+                showToast('Lokasi GPS belum terdeteksi. Silakan pusatkan GPS.', 'error');
+                return;
+            }
+
+            const workMode = document.getElementById('work-mode').value;
+            if (workMode === 'WFO' && !currentGPS.isInside) {
+                showToast(`Gagal! Untuk WFO, Anda harus berada dalam radius ${officeConfig.radius}m dari kantor (Jarak saat ini: ${currentGPS.distance}m).`, 'error');
+                return;
+            }
+
+            const btnMasuk = document.getElementById('btn-submit-masuk');
+            const btnPulang = document.getElementById('btn-submit-pulang');
+            btnMasuk.disabled = true;
+            btnPulang.disabled = true;
+
+            const now = new Date();
+            const note = document.getElementById('attendance-note').value.trim() || '-';
+            const attCode = 'ATT-' + Date.now();
+            let finalPhotoUrl = capturedPhotoDataUrl;
+
+            const record = {
+                id: attCode,
+                empId: employee.id,
+                empName: employee.name,
+                empRole: employee.role,
+                type: type,
+                workMode: workMode,
+                timestamp: now.toISOString(),
+                dateStr: now.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+                timeStr: now.toTimeString().slice(0, 5),
+                fullTimeStr: now.toTimeString().slice(0, 8),
+                lat: currentGPS.lat,
+                lng: currentGPS.lng,
+                distance: currentGPS.distance,
+                isInside: currentGPS.isInside,
+                address: currentGPS.address,
+                note: note,
+                photo: finalPhotoUrl
+            };
+
+            try {
+                if (isSupabaseConnected && supabaseClient) {
+                    try {
+                        const base64Data = capturedPhotoDataUrl.split(',')[1];
+                        const byteChars = atob(base64Data);
+                        const byteNumbers = new Array(byteChars.length);
+                        for (let i = 0; i < byteChars.length; i++) {
+                            byteNumbers[i] = byteChars.charCodeAt(i);
+                        }
+                        const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'image/jpeg' });
+                        const filePath = `${employee.id}/${Date.now()}.jpg`;
+
+                        const { error: uploadErr } = await supabaseClient.storage
+                            .from('hadirku-selfies')
+                            .upload(filePath, blob, { contentType: 'image/jpeg', upsert: true });
+
+                        if (!uploadErr) {
+                            const { data: pubData } = supabaseClient.storage
+                                .from('hadirku-selfies')
+                                .getPublicUrl(filePath);
+                            if (pubData && pubData.publicUrl) {
+                                finalPhotoUrl = pubData.publicUrl;
+                                record.photo = finalPhotoUrl;
+                            }
+                        }
+                    } catch (storageErr) {}
+
+                    const { error: insertErr } = await supabaseClient
+                        .from('attendances')
+                        .insert([{
+                            attendance_code: attCode,
+                            emp_id: employee.id,
+                            emp_name: employee.name,
+                            emp_role: employee.role,
+                            type: type,
+                            work_mode: workMode,
+                            lat: currentGPS.lat,
+                            lng: currentGPS.lng,
+                            distance: currentGPS.distance,
+                            is_inside: currentGPS.isInside,
+                            address: currentGPS.address,
+                            note: note,
+                            photo_url: finalPhotoUrl,
+                            attended_at: now.toISOString()
+                        }]);
+
+                    if (insertErr) throw insertErr;
+                }
+
+                attendanceLogs.unshift(record);
+                safeSetItem(STORAGE_KEYS.logs, JSON.stringify(attendanceLogs));
+                renderAttendanceLogs();
+
+                if (localBus) {
+                    try {
+                        localBus.postMessage({ type: 'ATTENDANCE_ADDED', payload: record });
+                    } catch (e) {}
+                }
+
+                broadcastLiveLocation(true);
+                document.getElementById('attendance-note').value = '';
+                retakePhoto();
+                showToast(`Presensi ${type} (${workMode}) berhasil dicatat!`, 'success');
+            } catch (err) {
+                showToast('Gagal menyimpan presensi: ' + err.message, 'error');
+            } finally {
+                btnMasuk.disabled = false;
+                btnPulang.disabled = false;
+            }
+        }
+
+        // --- RENDER RIWAYAT PRIBADI KARYAWAN ---
+        function renderAttendanceLogs() {
+            const listContainer = document.getElementById('attendance-list');
+            if (!listContainer || !employee) return;
+
+            const myLogs = attendanceLogs.filter(log => log.empId === employee.id);
+            const todayStr = new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+            const todayLogs = myLogs.filter(log => log.dateStr === todayStr);
+
+            const firstIn = [...todayLogs].reverse().find(l => l.type === 'MASUK');
+            const lastOut = todayLogs.find(l => l.type === 'PULANG');
+
+            document.getElementById('today-in-time').textContent = firstIn ? firstIn.timeStr : '--:--';
+            document.getElementById('today-out-time').textContent = lastOut ? lastOut.timeStr : '--:--';
+
+            const statusBadge = document.getElementById('today-status-badge');
+            if (lastOut) {
+                statusBadge.textContent = 'Selesai Bekerja';
+                statusBadge.className = 'inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+            } else if (firstIn) {
+                statusBadge.textContent = `Aktif (${firstIn.workMode})`;
+                statusBadge.className = 'inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/30 text-indigo-200 border border-indigo-400/30';
+            } else {
+                statusBadge.textContent = 'Belum Absen';
+                statusBadge.className = 'inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-700 text-slate-300';
+            }
+
+            if (myLogs.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="p-10 text-center text-slate-400 text-sm">
+                        <i class="fa-regular fa-folder-open text-3xl mb-2 block"></i>
+                        Belum ada riwayat presensi untuk <strong>${employee.name}</strong>.
+                    </div>
+                `;
+                return;
+            }
+
+            listContainer.innerHTML = myLogs.map(log => {
+                const isMasuk = log.type === 'MASUK';
+                const badgeClass = isMasuk
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-rose-50 text-rose-700 border-rose-200';
+                const iconClass = isMasuk ? 'fa-right-to-bracket' : 'fa-right-from-bracket';
+
+                return `
+                    <div class="p-4 sm:px-6 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-start sm:items-center gap-3.5">
+                            <button type="button" onclick="viewAttendanceDetail('${log.id}')" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-slate-200 shrink-0 group cursor-pointer shadow-sm">
+                                <img src="${log.photo}" alt="Selfie ${log.type}" class="w-full h-full object-cover group-hover:scale-105 transition">
+                            </button>
+
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeClass}">
+                                        <i class="fa-solid ${iconClass}"></i> ${log.type}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                                        ${log.workMode}
+                                    </span>
+                                    <span class="text-xs font-bold text-slate-900 font-mono">
+                                        ${log.fullTimeStr} WIB
+                                    </span>
+                                    <span class="text-xs text-slate-500">• ${log.dateStr}</span>
+                                </div>
+
+                                <p class="text-xs text-slate-600 line-clamp-1">
+                                    <i class="fa-solid fa-location-dot text-brand-500 mr-1"></i>
+                                    ${log.address}
+                                </p>
+
+                                <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+                                    <span>Jarak Kantor: <strong class="text-slate-700">${log.distance}m</strong></span>
+                                    ${log.note && log.note !== '-' ? `<span>Catatan: <em class="text-slate-700">"${log.note}"</em></span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2 shrink-0">
+                            <button type="button" onclick="viewAttendanceDetail('${log.id}')" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-white hover:border-brand-300 text-slate-700 hover:text-brand-600 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                                <i class="fa-regular fa-eye"></i>
+                                <span>Lihat Bukti</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- MODALS & PROFIL KARYAWAN ---
+        function openModal(modalId) {
+            if (modalId === 'profile-modal' && employee) {
+                document.getElementById('input-emp-id').value = employee.id;
+                document.getElementById('input-emp-name').value = employee.name;
+                document.getElementById('input-emp-role').value = employee.role;
+            } else if (modalId === 'supabase-modal') {
+                document.getElementById('input-sb-url').value = supabaseCfg ? supabaseCfg.url : '';
+                document.getElementById('input-sb-key').value = supabaseCfg ? supabaseCfg.anonKey : '';
+            }
+            const modalEl = document.getElementById(modalId);
+            if (modalEl) modalEl.classList.remove('hidden');
+        }
+
+        function closeModal(modalId) {
+            const modalEl = document.getElementById(modalId);
+            if (modalEl) modalEl.classList.add('hidden');
+        }
+
+        function viewAttendanceDetail(id) {
+            const log = attendanceLogs.find(item => item.id === id);
+            if (!log) return;
+
+            document.getElementById('detail-photo').src = log.photo;
+            document.getElementById('detail-gmaps-link').href = `https://www.google.com/maps?q=${log.lat},${log.lng}`;
+
+            document.getElementById('detail-info-grid').innerHTML = `
+                <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                    <span class="text-[11px] text-slate-400 block">Karyawan</span>
+                    <span class="font-bold text-slate-900">${log.empName} (${log.empId})</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                    <span class="text-[11px] text-slate-400 block">Jenis & Mode</span>
+                    <span class="font-bold text-brand-700">${log.type} • ${log.workMode}</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                    <span class="text-[11px] text-slate-400 block">Waktu Tercatat</span>
+                    <span class="font-mono font-semibold text-slate-800">${log.dateStr}, ${log.fullTimeStr} WIB</span>
+                </div>
+                <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                    <span class="text-[11px] text-slate-400 block">Jarak dari Kantor</span>
+                    <span class="font-bold ${log.isInside ? 'text-emerald-600' : 'text-amber-600'}">${log.distance}m (${log.isInside ? 'Dalam Radius' : 'Luar Radius'})</span>
+                </div>
+                <div class="col-span-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                    <span class="text-[11px] text-slate-400 block">Alamat & Koordinat GPS</span>
+                    <span class="font-medium text-slate-800">${log.address}</span>
+                    <span class="font-mono text-[11px] text-slate-500 block mt-0.5">${log.lat}, ${log.lng}</span>
+                </div>
+            `;
+
+            openModal('detail-modal');
+        }
+
+        function saveProfile(e) {
+            e.preventDefault();
+            employee = {
+                id: document.getElementById('input-emp-id').value.trim().toUpperCase(),
+                name: document.getElementById('input-emp-name').value.trim(),
+                role: document.getElementById('input-emp-role').value.trim()
+            };
+            safeSetItem(STORAGE_KEYS.employee, JSON.stringify(employee));
+            updateEmployeeUI();
+            renderAttendanceLogs();
+            broadcastLiveLocation(true);
+            closeModal('profile-modal');
+            showToast('Identitas karyawan berhasil diperbarui.', 'success');
+        }
+
+        function updateEmployeeUI() {
+            if (!employee) return;
+            const initials = employee.name
+                .split(' ')
+                .map(n => n[0])
+                .slice(0, 2)
+                .join('')
+                .toUpperCase() || 'KR';
+
+            document.getElementById('header-avatar').textContent = initials;
+            document.getElementById('header-emp-name').textContent = employee.name;
+            document.getElementById('header-emp-id').textContent = employee.id;
+            document.getElementById('banner-emp-name').textContent = employee.name;
+            document.getElementById('banner-emp-role').textContent = employee.role;
+        }
+
+        // --- EKSPOR CSV PRIBADI ---
+        function exportToCSV() {
+            if (!employee) return;
+            const myLogs = attendanceLogs.filter(l => l.empId === employee.id);
+            if (myLogs.length === 0) {
+                showToast('Tidak ada data riwayat untuk diekspor.', 'warning');
+                return;
+            }
+
+            const headers = ['ID Presensi', 'NIP', 'Nama Karyawan', 'Jabatan', 'Jenis', 'Mode Kerja', 'Tanggal', 'Waktu', 'Latitude', 'Longitude', 'Jarak Kantor (m)', 'Status Radius', 'Alamat', 'Catatan'];
+            const rows = myLogs.map(l => [
+                l.id,
+                l.empId,
+                `"${l.empName}"`,
+                `"${l.empRole}"`,
+                l.type,
+                l.workMode,
+                `"${l.dateStr}"`,
+                l.fullTimeStr,
+                l.lat,
+                l.lng,
+                l.distance,
+                l.isInside ? 'Dalam Radius' : 'Luar Radius',
+                `"${(l.address || '').replace(/"/g, '""')}"`,
+                `"${(l.note || '').replace(/"/g, '""')}"`
+            ]);
+
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `Laporan_Presensi_${employee.id}_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('File laporan presensi (CSV) berhasil diunduh.', 'success');
+        }
+
+        // --- INISIALISASI APLIKASI KARYAWAN (AUTO-SUPABASE & AUTO-LOGIN) ---
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                // Tangkap konfigurasi Supabase otomatis jika dibuka dari Link HRD (?sb_url=...&sb_key=...)
+                const params = new URLSearchParams(window.location.search);
+                const paramUrl = (params.get('sb_url') || '').trim();
+                const paramKey = (params.get('sb_key') || '').trim();
+                if (paramUrl && paramKey) {
+                    supabaseCfg = { url: paramUrl, anonKey: paramKey };
+                    safeSetItem(STORAGE_KEYS.supabaseCfg, JSON.stringify(supabaseCfg));
+                }
+
+                if (employee && employee.id && employee.name) {
+                    await enterEmployeeDashboard(true);
+                }
+            } catch (e) {
+                console.warn('Init error:', e);
+            }
+        });
+    </script>
+</body>
+</html>
 ```
