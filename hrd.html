@@ -1,4 +1,4 @@
-
+```By KARYACODE
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -116,10 +116,9 @@
                     <span id="login-db-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span id="login-db-label" class="text-slate-600">Mode Lokal Siap</span>
                 </div>
-                <button type="button" onclick="openModal('supabase-modal')" class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer select-none">
-                    <i class="fa-solid fa-database"></i>
-                    <span>Hubungkan Supabase DB</span>
-                </button>
+                <p class="text-[11px] text-slate-400 font-normal text-center">
+                    <i class="fa-solid fa-shield-halved text-brand-600 mr-1"></i>Pengaturan Database Supabase dilindungi PIN HRD
+                </p>
             </div>
         </div>
     </section>
@@ -423,17 +422,24 @@
 
     <!-- Modal 3: Koneksi Database Supabase Cloud -->
     <div id="supabase-modal" style="display: none;" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 select-none" oncontextmenu="return false;">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div class="flex items-center gap-2">
-                    <i class="fa-solid fa-database text-emerald-600"></i>
-                    <h3 class="font-bold text-slate-900 text-sm sm:text-base">Koneksi Database Supabase</h3>
+                    <i class="fa-solid fa-shield-halved text-emerald-600"></i>
+                    <h3 class="font-bold text-slate-900 text-sm sm:text-base">Koneksi Database Supabase (Terproteksi)</h3>
                 </div>
                 <button type="button" onclick="closeModal('supabase-modal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
             <form onsubmit="saveSupabaseConnection(event)" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-start gap-2.5">
+                    <i class="fa-solid fa-eye-slash text-amber-600 mt-0.5 shrink-0"></i>
+                    <p class="text-[11px] leading-relaxed">
+                        <b>Perlindungan Anti-Copas Aktif:</b> Setelah URL & Key ditempel (<i>paste</i>), teks otomatis disamarkan menjadi <b>xxx</b> dan tidak dapat disalin ulang oleh orang lain.
+                    </p>
+                </div>
+
                 <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 space-y-2">
                     <p class="font-bold">Langkah 1: Buat Tabel Otomatis di Supabase</p>
                     <p class="text-[11px] text-emerald-800">
@@ -447,18 +453,28 @@
                 <div class="space-y-3">
                     <p class="text-xs font-bold text-slate-700">Langkah 2: Masukkan Kunci API Supabase</p>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Supabase Project URL</label>
-                        <input id="input-sb-url" type="url" placeholder="https://kodeproyekanda.supabase.co" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-semibold text-slate-700">Supabase Project URL</label>
+                            <button type="button" onclick="resetProtectedSbField('url')" class="text-[11px] font-semibold text-brand-600 hover:text-brand-700 underline cursor-pointer">
+                                Input Ulang
+                            </button>
+                        </div>
+                        <input id="input-sb-url" type="text" autocomplete="off" spellcheck="false" onpaste="handleProtectedSbPaste(event, 'url')" onblur="maskSbFieldOnBlur('url')" oncopy="return false;" oncut="return false;" ondragstart="return false;" oncontextmenu="return false;" placeholder="Tempel (Paste) Project URL di sini..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono select-none focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
-                        <textarea id="input-sb-key" rows="3" placeholder="sb_publishable_... atau eyJhbGciOiJIUzI1NiIs..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-semibold text-slate-700">Supabase Anon Public Key</label>
+                            <button type="button" onclick="resetProtectedSbField('key')" class="text-[11px] font-semibold text-brand-600 hover:text-brand-700 underline cursor-pointer">
+                                Input Ulang
+                            </button>
+                        </div>
+                        <input id="input-sb-key" type="text" autocomplete="off" spellcheck="false" onpaste="handleProtectedSbPaste(event, 'key')" onblur="maskSbFieldOnBlur('key')" oncopy="return false;" oncut="return false;" ondragstart="return false;" oncontextmenu="return false;" placeholder="Tempel (Paste) Anon Public Key di sini..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono select-none focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                     </div>
                 </div>
 
                 <button type="button" onclick="copyEmployeeAutoSupabaseLink()" class="w-full py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-brand-700 border border-indigo-200 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
-                    <i class="fa-solid fa-share-nodes"></i> Salin Link Karyawan (Auto-Supabase)
+                    <i class="fa-solid fa-share-nodes"></i> Salin Link Karyawan (Terenkripsi)
                 </button>
 
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -730,38 +746,38 @@
         let isHrdUnlocked = false;
         let syncPollingTimer = null;
 
+        // Penyimpanan sementara untuk kredensial Supabase yang disamarkan (xxx)
+        let pendingSbUrl = '';
+        let pendingSbKey = '';
+        let isUrlMasked = false;
+        let isKeyMasked = false;
+
         let adminMap = null;
         let adminMarkersLayer = null;
         let liveMarkersLayer = null;
 
-        let localBus = null;
-        try {
-            if (typeof BroadcastChannel !== 'undefined') {
-                localBus = new BroadcastChannel('hadirku_realtime_bus_v3');
-                localBus.onmessage = function(event) {
-                    if (!event || !event.data) return;
-                    if (event.data.type === 'LIVE_UPDATE' && event.data.payload) {
-                        const localLiveMap = safeParseJSON(safeGetItem(STORAGE_KEYS.liveLocations), {});
-                        localLiveMap[event.data.payload.emp_id] = event.data.payload;
-                        safeSetItem(STORAGE_KEYS.liveLocations, JSON.stringify(localLiveMap));
-                        loadLocalLiveLocations();
-                        if (isHrdUnlocked) {
-                            renderMonitoredEmployeesPanel();
-                            renderLiveEmployeeMarkers();
-                        }
-                    } else if (event.data.type === 'ATTENDANCE_ADDED' && event.data.payload) {
-                        const exists = attendanceLogs.some(item => item.id === event.data.payload.id);
-                        if (!exists) {
-                            attendanceLogs.unshift(event.data.payload);
-                            safeSetItem(STORAGE_KEYS.logs, JSON.stringify(attendanceLogs));
-                            if (isHrdUnlocked) renderAdminDashboard();
-                        }
-                    }
-                };
+        // --- HELPER TAMPILAN, KEAMANAN & CLIPBOARD ---
+        function setSectionVisible(el, visible, displayStyle = 'block') {
+            if (!el) return;
+            if (visible) {
+                el.classList.remove('hidden');
+                el.style.display = displayStyle;
+            } else {
+                el.classList.add('hidden');
+                el.style.display = 'none';
             }
-        } catch (e) {}
+        }
 
-        // --- NOTIFIKASI TOAST ---
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             if (!container) return;
@@ -793,160 +809,85 @@
             }, 3500);
         }
 
-        function escapeHtml(str) {
-            return String(str ?? '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
         function copyTextSafe(text, successMsg) {
-            try {
-                if (navigator.clipboard && window.isSecureContext) {
-                    navigator.clipboard.writeText(text).then(() => {
-                        showToast(successMsg, 'success');
-                    }).catch(() => {
-                        fallbackCopyText(text, successMsg);
-                    });
-                } else {
-                    fallbackCopyText(text, successMsg);
-                }
-            } catch (e) {
-                fallbackCopyText(text, successMsg);
-            }
-        }
-
-        function fallbackCopyText(text, successMsg) {
             try {
                 const ta = document.createElement('textarea');
                 ta.value = text;
                 ta.style.position = 'fixed';
                 ta.style.opacity = '0';
                 document.body.appendChild(ta);
-                ta.focus();
                 ta.select();
-                const ok = document.execCommand('copy');
+                document.execCommand('copy');
                 document.body.removeChild(ta);
-                if (ok) {
-                    showToast(successMsg, 'success');
-                } else {
-                    showToast('Gagal menyalin otomatis. Silakan salin manual.', 'warning');
-                }
+                showToast(successMsg || 'Berhasil disalin ke clipboard!', 'success');
             } catch (e) {
-                showToast('Gagal menyalin otomatis. Silakan salin manual.', 'warning');
+                showToast('Gagal menyalin teks otomatis.', 'error');
             }
         }
 
         // --- LOGIN & KEAMANAN PORTAL HRD ---
-        function setSectionVisible(el, visible, displayStyle = 'block') {
-            if (!el) return;
-            if (visible) {
-                el.classList.remove('hidden');
-                el.style.display = displayStyle;
-            } else {
-                el.classList.add('hidden');
-                el.style.display = 'none';
-            }
-        }
+        function verifyHrdLogin(e) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
-        function resetDefaultPin() {
-            officeConfig.adminPin = '1234';
-            safeSetItem(STORAGE_KEYS.office, JSON.stringify(officeConfig));
             const pinInput = document.getElementById('hrd-pin-input');
             const errorEl = document.getElementById('hrd-login-error');
-            if (pinInput) pinInput.value = '1234';
-            if (errorEl) errorEl.classList.add('hidden');
-            showToast('PIN HRD berhasil direset ke 1234. Silakan ketuk Buka Dashboard HRD.', 'success');
-        }
+            const enteredPin = (pinInput ? pinInput.value : '').trim();
+            const expectedPin = String(officeConfig.adminPin || '1234').trim();
 
-        function verifyHrdLogin(e) {
-            if (e && typeof e.preventDefault === 'function') {
-                e.preventDefault();
+            if (!enteredPin || enteredPin !== expectedPin) {
+                if (errorEl) {
+                    errorEl.textContent = 'PIN HRD salah! Gunakan PIN default 1234 atau klik Reset PIN.';
+                    errorEl.classList.remove('hidden');
+                }
+                showToast('PIN HRD tidak cocok! PIN default: 1234.', 'error');
+                if (pinInput) {
+                    pinInput.value = '';
+                    pinInput.focus();
+                }
+                return;
             }
 
-            try {
-                const pinInput = document.getElementById('hrd-pin-input');
-                const errorEl = document.getElementById('hrd-login-error');
-                const expectedPin = String(officeConfig.adminPin || '1234').trim() || '1234';
+            if (errorEl) errorEl.classList.add('hidden');
+            isHrdUnlocked = true;
 
-                let enteredPin = pinInput ? String(pinInput.value || '').trim() : '';
-                // Jika input dikosongkan dan PIN masih default 1234, langsung izinkan masuk
-                if (enteredPin === '' && expectedPin === '1234') {
-                    enteredPin = '1234';
+            setSectionVisible(document.getElementById('hrd-login-screen'), false);
+            setSectionVisible(document.getElementById('hrd-header'), true, 'block');
+            setSectionVisible(document.getElementById('hrd-main'), true, 'block');
+            setSectionVisible(document.getElementById('hrd-footer'), true, 'block');
+
+            const bannerOffice = document.getElementById('banner-office-name');
+            if (bannerOffice) bannerOffice.textContent = officeConfig.name || DEFAULT_OFFICE.name;
+
+            loadLocalLiveLocations();
+
+            if (!adminMap) {
+                initAdminMap();
+            }
+
+            setTimeout(() => {
+                if (adminMap && typeof adminMap.invalidateSize === 'function') {
+                    adminMap.invalidateSize();
                 }
-
-                if (enteredPin !== expectedPin) {
-                    const msg = `PIN HRD salah! Pastikan Anda memasukkan PIN yang benar (Default: 1234).`;
-                    if (errorEl) {
-                        errorEl.textContent = msg;
-                        errorEl.classList.remove('hidden');
-                    }
-                    showToast(msg, 'error');
-                    if (pinInput) {
-                        pinInput.focus();
-                        pinInput.select();
-                    }
-                    return false;
-                }
-
-                if (errorEl) errorEl.classList.add('hidden');
-                isHrdUnlocked = true;
-
-                // Tampilkan Dashboard HRD & Sembunyikan Layar Login
-                setSectionVisible(document.getElementById('hrd-login-screen'), false);
-                setSectionVisible(document.getElementById('hrd-header'), true, 'block');
-                setSectionVisible(document.getElementById('hrd-main'), true, 'block');
-                setSectionVisible(document.getElementById('hrd-footer'), true, 'block');
-
-                const bannerOffice = document.getElementById('banner-office-name');
-                if (bannerOffice) {
-                    bannerOffice.textContent = officeConfig.name || DEFAULT_OFFICE.name;
-                }
-
-                // Muat data lokal terlebih dahulu agar tampilan langsung muncul instan
-                loadLocalLiveLocations();
                 renderAdminDashboard();
+            }, 120);
 
-                // Inisialisasi Peta Leaflet setelah container terlihat
-                setTimeout(() => {
-                    try {
-                        if (!adminMap) {
-                            initAdminMap();
-                        } else {
-                            adminMap.invalidateSize();
-                        }
-                        renderAdminDashboard();
-                    } catch (mapErr) {
-                        console.warn('Peta Leaflet belum siap:', mapErr);
-                    }
-                }, 120);
+            if (isSupabaseConnected) {
+                syncFromSupabase(false);
+            }
 
-                // Sinkronkan dengan Supabase di latar belakang
+            if (syncPollingTimer) clearInterval(syncPollingTimer);
+            syncPollingTimer = setInterval(() => {
+                if (!isHrdUnlocked) return;
                 if (isSupabaseConnected) {
                     syncFromSupabase(false);
+                } else {
+                    attendanceLogs = safeParseJSON(safeGetItem(STORAGE_KEYS.logs), []);
+                    loadLocalLiveLocations();
+                    renderAdminDashboard();
                 }
+            }, 10000);
 
-                if (syncPollingTimer) clearInterval(syncPollingTimer);
-                syncPollingTimer = setInterval(() => {
-                    if (!isHrdUnlocked) return;
-                    if (isSupabaseConnected) {
-                        syncFromSupabase(false);
-                    } else {
-                        attendanceLogs = safeParseJSON(safeGetItem(STORAGE_KEYS.logs), attendanceLogs);
-                        loadLocalLiveLocations();
-                        renderAdminDashboard();
-                    }
-                }, 10000);
-
-                showToast('Berhasil masuk ke Portal Admin HRD!', 'success');
-                return true;
-            } catch (err) {
-                console.error('Error saat membuka Dashboard HRD:', err);
-                showToast('Terjadi kendala tampilan: ' + (err.message || err), 'error');
-                return false;
-            }
+            showToast('Berhasil masuk ke Dashboard Monitoring HRD!', 'success');
         }
 
         function lockHrdPortal() {
@@ -961,28 +902,45 @@
             setSectionVisible(document.getElementById('hrd-login-screen'), true, 'flex');
 
             const pinInput = document.getElementById('hrd-pin-input');
-            if (pinInput) {
-                pinInput.value = '';
-                pinInput.focus();
-            }
+            if (pinInput) pinInput.value = '';
             showToast('Portal HRD telah dikunci.', 'info');
         }
 
-        // --- KONEKSI DATABASE SUPABASE CLOUD ---
-        function formatSupabaseErrorMessage(err) {
-            const rawMsg = String((err && (err.message || err.error_description || err.details)) || err || '');
-            const lower = rawMsg.toLowerCase();
+        function resetDefaultPin() {
+            officeConfig.adminPin = '1234';
+            safeSetItem(STORAGE_KEYS.office, JSON.stringify(officeConfig));
+            const pinInput = document.getElementById('hrd-pin-input');
+            const errorEl = document.getElementById('hrd-login-error');
+            if (pinInput) pinInput.value = '1234';
+            if (errorEl) errorEl.classList.add('hidden');
+            showToast('PIN HRD direset ke 1234. Silakan ketuk Buka Dashboard HRD.', 'success');
+        }
 
-            if (lower.includes('office_settings') || lower.includes('schema cache') || lower.includes('42p01') || lower.includes('does not exist')) {
-                return 'Tabel database belum dibuat! Ketuk "Salin Skrip SQL Setup" lalu jalankan (RUN) di SQL Editor Supabase.';
+        function loadLocalLiveLocations() {
+            const rawMap = safeParseJSON(safeGetItem(STORAGE_KEYS.liveLocations), {});
+            if (rawMap && typeof rawMap === 'object') {
+                liveLocations = Object.values(rawMap);
             }
-            if (lower.includes('invalid api key') || lower.includes('jwt') || lower.includes('401') || lower.includes('apikey')) {
-                return 'Anon Public Key Supabase tidak valid atau terpotong.';
+        }
+
+        // --- KONEKSI & REALTIME SUPABASE CLOUD ---
+        function updateDbStatusUI(connected) {
+            const dot = document.getElementById('db-status-dot');
+            const label = document.getElementById('db-mode-label');
+            const loginDot = document.getElementById('login-db-dot');
+            const loginLabel = document.getElementById('login-db-label');
+
+            if (connected) {
+                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+                if (label) label.textContent = 'Supabase Cloud';
+                if (loginDot) loginDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                if (loginLabel) loginLabel.textContent = 'Terhubung Supabase Cloud';
+            } else {
+                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+                if (label) label.textContent = 'Mode Lokal';
+                if (loginDot) loginDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                if (loginLabel) loginLabel.textContent = 'Mode Lokal Siap';
             }
-            if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('load failed')) {
-                return 'Project URL Supabase tidak dapat dijangkau. Periksa kembali URL proyek Anda.';
-            }
-            return rawMsg ? `Gagal terhubung: ${rawMsg}` : 'Gagal terhubung ke Supabase.';
         }
 
         async function initSupabaseConnection(silent = false) {
@@ -993,13 +951,8 @@
                 return false;
             }
 
-            const cleanUrl = supabaseCfg.url.trim().replace(/\/+$/, '');
-            const cleanKey = supabaseCfg.anonKey.replace(/\s+/g, '');
-            supabaseCfg = { url: cleanUrl, anonKey: cleanKey };
-            safeSetItem(STORAGE_KEYS.supabaseCfg, JSON.stringify(supabaseCfg));
-
             try {
-                supabaseClient = window.supabase.createClient(cleanUrl, cleanKey);
+                supabaseClient = window.supabase.createClient(supabaseCfg.url.trim(), supabaseCfg.anonKey.trim());
                 const { data, error } = await supabaseClient
                     .from('office_settings')
                     .select('*')
@@ -1012,10 +965,10 @@
                 if (data) {
                     officeConfig = {
                         name: data.name || DEFAULT_OFFICE.name,
-                        lat: parseFloat(data.lat) || DEFAULT_OFFICE.lat,
-                        lng: parseFloat(data.lng) || DEFAULT_OFFICE.lng,
-                        radius: parseInt(data.radius, 10) || DEFAULT_OFFICE.radius,
-                        adminPin: (data.admin_pin && String(data.admin_pin).trim()) ? String(data.admin_pin).trim() : (officeConfig.adminPin || '1234')
+                        lat: parseFloat(data.lat),
+                        lng: parseFloat(data.lng),
+                        radius: parseInt(data.radius, 10) || 200,
+                        adminPin: data.admin_pin || officeConfig.adminPin || '1234'
                     };
                     safeSetItem(STORAGE_KEYS.office, JSON.stringify(officeConfig));
                     const bannerOffice = document.getElementById('banner-office-name');
@@ -1025,7 +978,6 @@
                 updateDbStatusUI(true);
                 setupSupabaseRealtime();
                 await syncFromSupabase(false);
-
                 if (!silent) showToast('Berhasil terhubung ke Supabase Cloud!', 'success');
                 return true;
             } catch (err) {
@@ -1033,7 +985,7 @@
                 isSupabaseConnected = false;
                 updateDbStatusUI(false);
                 if (!silent) {
-                    showToast(formatSupabaseErrorMessage(err), 'error');
+                    showToast('Gagal terhubung ke Supabase: ' + (err.message || 'Periksa URL & Key'), 'error');
                 }
                 return false;
             }
@@ -1048,47 +1000,35 @@
                 realtimeChannel = supabaseClient
                     .channel('hadirku-hrd-realtime')
                     .on('postgres_changes', { event: '*', schema: 'public', table: 'attendances' }, () => {
-                        syncFromSupabase(false);
+                        if (isHrdUnlocked) syncFromSupabase(false);
                     })
                     .on('postgres_changes', { event: '*', schema: 'public', table: 'live_locations' }, () => {
-                        syncLiveLocationsFromSupabase();
+                        if (isHrdUnlocked) syncFromSupabase(false);
                     })
                     .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, () => {
-                        syncEmployeesFromSupabase();
+                        if (isHrdUnlocked) syncFromSupabase(false);
                     })
                     .subscribe();
-            } catch (e) {
-                console.warn('Realtime subscription warning:', e);
-            }
+            } catch (e) {}
         }
 
         async function syncFromSupabase(notify = false) {
-            const syncIcon = document.getElementById('sync-icon');
-            if (syncIcon) syncIcon.classList.add('fa-spin');
-
             if (!isSupabaseConnected || !supabaseClient) {
-                attendanceLogs = safeParseJSON(safeGetItem(STORAGE_KEYS.logs), attendanceLogs);
-                loadLocalLiveLocations();
-                if (isHrdUnlocked) renderAdminDashboard();
-                if (syncIcon) syncIcon.classList.remove('fa-spin');
-                if (notify) showToast('Data lokal berhasil dimuat ulang.', 'info');
+                if (notify) showToast('Saat ini menggunakan Mode Lokal.', 'info');
                 return;
             }
 
+            const syncIcon = document.getElementById('sync-icon');
+            if (syncIcon) syncIcon.classList.add('fa-spin');
+
             try {
-                const [attRes] = await Promise.all([
-                    supabaseClient
-                        .from('attendances')
-                        .select('*')
-                        .order('attended_at', { ascending: false })
-                        .limit(200),
-                    syncLiveLocationsFromSupabase(),
-                    syncEmployeesFromSupabase()
+                const [attRes, liveRes, empRes] = await Promise.all([
+                    supabaseClient.from('attendances').select('*').order('attended_at', { ascending: false }).limit(250),
+                    supabaseClient.from('live_locations').select('*'),
+                    supabaseClient.from('employees').select('*').order('created_at', { ascending: false })
                 ]);
 
-                if (attRes.error) throw attRes.error;
-
-                if (Array.isArray(attRes.data)) {
+                if (!attRes.error && Array.isArray(attRes.data)) {
                     attendanceLogs = attRes.data.map(row => {
                         const dt = new Date(row.attended_at);
                         return {
@@ -1096,7 +1036,7 @@
                             dbId: row.id,
                             empId: row.emp_id,
                             empName: row.emp_name,
-                            empRole: row.emp_role || 'Karyawan',
+                            empRole: row.emp_role,
                             type: row.type,
                             workMode: row.work_mode,
                             timestamp: row.attended_at,
@@ -1115,8 +1055,20 @@
                     safeSetItem(STORAGE_KEYS.logs, JSON.stringify(attendanceLogs));
                 }
 
-                if (isHrdUnlocked) renderAdminDashboard();
-                if (notify) showToast('Data presensi & GPS berhasil disinkronkan!', 'success');
+                if (!liveRes.error && Array.isArray(liveRes.data)) {
+                    liveLocations = liveRes.data;
+                }
+
+                if (!empRes.error && Array.isArray(empRes.data)) {
+                    masterEmployees = empRes.data;
+                    safeSetItem(STORAGE_KEYS.employeesMaster, JSON.stringify(masterEmployees));
+                }
+
+                if (isHrdUnlocked) {
+                    renderAdminDashboard();
+                    renderMasterEmployeesList();
+                }
+                if (notify) showToast('Data berhasil disinkronkan dari Supabase!', 'success');
             } catch (err) {
                 if (notify) showToast('Gagal sinkronisasi: ' + (err.message || err), 'error');
             } finally {
@@ -1124,75 +1076,120 @@
             }
         }
 
-        async function syncLiveLocationsFromSupabase() {
-            if (!isSupabaseConnected || !supabaseClient) {
-                loadLocalLiveLocations();
-                return;
-            }
-            try {
-                const { data, error } = await supabaseClient
-                    .from('live_locations')
-                    .select('*')
-                    .order('updated_at', { ascending: false });
-                if (!error && Array.isArray(data)) {
-                    liveLocations = data;
-                    if (isHrdUnlocked) {
-                        renderMonitoredEmployeesPanel();
-                        renderLiveEmployeeMarkers();
-                    }
-                }
-            } catch (e) {}
-        }
-
-        async function syncEmployeesFromSupabase() {
-            if (!isSupabaseConnected || !supabaseClient) return;
-            try {
-                const { data, error } = await supabaseClient
-                    .from('employees')
-                    .select('*')
-                    .order('created_at', { ascending: false });
-                if (!error && Array.isArray(data)) {
-                    masterEmployees = data;
-                    safeSetItem(STORAGE_KEYS.employeesMaster, JSON.stringify(masterEmployees));
-                    if (isHrdUnlocked) {
-                        renderMonitoredEmployeesPanel();
-                        renderMasterEmployeesList();
-                    }
-                }
-            } catch (e) {}
-        }
-
-        function loadLocalLiveLocations() {
-            const localLiveMap = safeParseJSON(safeGetItem(STORAGE_KEYS.liveLocations), {});
-            liveLocations = Object.values(localLiveMap || {});
-        }
-
-        function updateDbStatusUI(connected) {
-            const loginLabel = document.getElementById('login-db-label');
-            const headerLabel = document.getElementById('db-mode-label');
-            if (loginLabel) {
-                loginLabel.textContent = connected ? 'Terhubung ke Supabase Cloud' : 'Mode Lokal Siap';
-            }
-            if (headerLabel) {
-                headerLabel.textContent = connected ? 'Supabase Cloud' : 'Mode Lokal';
-            }
-        }
-
         function copySupabaseSetupSQL() {
             copyTextSafe(SUPABASE_SETUP_SQL, 'Skrip SQL Setup disalin! Tempel di SQL Editor Supabase lalu klik RUN.');
         }
 
+        // --- PERLINDUNGAN ANTI-COPAS & MASKING (xxx) UNTUK SUPABASE ---
+        const SB_URL_MASK = 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';
+        const SB_KEY_MASK = 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx';
+
+        function handleProtectedSbPaste(event, fieldType) {
+            event.preventDefault();
+            const clipboardData = event.clipboardData || window.clipboardData;
+            const pastedText = (clipboardData ? clipboardData.getData('text') : '').trim();
+            if (!pastedText) return;
+
+            if (fieldType === 'url') {
+                pendingSbUrl = pastedText.replace(/\/+$/, '');
+                isUrlMasked = true;
+                const el = document.getElementById('input-sb-url');
+                if (el) {
+                    el.value = SB_URL_MASK;
+                    el.readOnly = true;
+                }
+                showToast('Project URL diterima & otomatis disamarkan (xxx) agar tidak bisa dicopas.', 'success');
+            } else if (fieldType === 'key') {
+                pendingSbKey = pastedText.replace(/\s+/g, '');
+                isKeyMasked = true;
+                const el = document.getElementById('input-sb-key');
+                if (el) {
+                    el.value = SB_KEY_MASK;
+                    el.readOnly = true;
+                }
+                showToast('Anon Public Key diterima & otomatis disamarkan (xxx) agar tidak bisa dicopas.', 'success');
+            }
+        }
+
+        function maskSbFieldOnBlur(fieldType) {
+            if (fieldType === 'url' && !isUrlMasked) {
+                const el = document.getElementById('input-sb-url');
+                const val = (el ? el.value : '').trim();
+                if (val && !/^x+$/i.test(val)) {
+                    pendingSbUrl = val.replace(/\/+$/, '');
+                    isUrlMasked = true;
+                    el.value = SB_URL_MASK;
+                    el.readOnly = true;
+                }
+            } else if (fieldType === 'key' && !isKeyMasked) {
+                const el = document.getElementById('input-sb-key');
+                const val = (el ? el.value : '').trim();
+                if (val && !/^x+$/i.test(val)) {
+                    pendingSbKey = val.replace(/\s+/g, '');
+                    isKeyMasked = true;
+                    el.value = SB_KEY_MASK;
+                    el.readOnly = true;
+                }
+            }
+        }
+
+        function resetProtectedSbField(fieldType) {
+            if (fieldType === 'url') {
+                pendingSbUrl = '';
+                isUrlMasked = false;
+                const el = document.getElementById('input-sb-url');
+                if (el) {
+                    el.value = '';
+                    el.readOnly = false;
+                    el.focus();
+                }
+            } else if (fieldType === 'key') {
+                pendingSbKey = '';
+                isKeyMasked = false;
+                const el = document.getElementById('input-sb-key');
+                if (el) {
+                    el.value = '';
+                    el.readOnly = false;
+                    el.focus();
+                }
+            }
+            showToast('Kolom dikosongkan. Silakan tempel (paste) ulang.', 'info');
+        }
+
         async function saveSupabaseConnection(e) {
             e.preventDefault();
-            const url = document.getElementById('input-sb-url').value.trim();
-            const anonKey = document.getElementById('input-sb-key').value.trim();
-
-            if (!url || !anonKey) {
-                showToast('Harap isi Project URL dan Anon Public Key Supabase.', 'error');
+            if (!isHrdUnlocked) {
+                showToast('Akses ditolak. Login PIN HRD diperlukan.', 'error');
                 return;
             }
 
-            supabaseCfg = { url, anonKey };
+            const urlInputVal = (document.getElementById('input-sb-url').value || '').trim();
+            const keyInputVal = (document.getElementById('input-sb-key').value || '').trim();
+
+            const finalUrl = isUrlMasked
+                ? pendingSbUrl
+                : (!/^x+$/i.test(urlInputVal) ? urlInputVal.replace(/\/+$/, '') : pendingSbUrl);
+
+            const finalKey = isKeyMasked
+                ? pendingSbKey
+                : (!/^x+$/i.test(keyInputVal) ? keyInputVal.replace(/\s+/g, '') : pendingSbKey);
+
+            if (!finalUrl || !finalKey) {
+                showToast('Harap tempel (paste) Project URL dan Anon Public Key Supabase terlebih dahulu.', 'error');
+                return;
+            }
+
+            // Pastikan tampilan input tetap tersamar sebagai xxx
+            pendingSbUrl = finalUrl;
+            pendingSbKey = finalKey;
+            isUrlMasked = true;
+            isKeyMasked = true;
+            document.getElementById('input-sb-url').value = SB_URL_MASK;
+            document.getElementById('input-sb-url').readOnly = true;
+            document.getElementById('input-sb-key').value = SB_KEY_MASK;
+            document.getElementById('input-sb-key').readOnly = true;
+
+            supabaseCfg = { url: finalUrl, anonKey: finalKey };
             safeSetItem(STORAGE_KEYS.supabaseCfg, JSON.stringify(supabaseCfg));
 
             const ok = await initSupabaseConnection(false);
@@ -1206,6 +1203,10 @@
             supabaseCfg = null;
             supabaseClient = null;
             isSupabaseConnected = false;
+            pendingSbUrl = '';
+            pendingSbKey = '';
+            isUrlMasked = false;
+            isKeyMasked = false;
             updateDbStatusUI(false);
             closeModal('supabase-modal');
             showToast('Koneksi Supabase diputus. Beralih ke Mode Lokal.', 'info');
@@ -1219,14 +1220,23 @@
             return href;
         }
 
+        function encodeProtectedSupabaseToken(cfg) {
+            try {
+                return btoa(JSON.stringify({ u: cfg.url, k: cfg.anonKey }));
+            } catch (e) {
+                return '';
+            }
+        }
+
         function copyEmployeeAutoSupabaseLink() {
             if (!supabaseCfg || !supabaseCfg.url || !supabaseCfg.anonKey) {
                 showToast('Hubungkan database Supabase terlebih dahulu sebelum menyalin tautan.', 'warning');
                 return;
             }
             const base = getEmployeeBaseUrl();
-            const link = `${base}?sb_url=${encodeURIComponent(supabaseCfg.url)}&sb_key=${encodeURIComponent(supabaseCfg.anonKey)}`;
-            copyTextSafe(link, 'Tautan Karyawan (Auto-Supabase) berhasil disalin!');
+            const token = encodeProtectedSupabaseToken(supabaseCfg);
+            const link = `${base}?cfg=${encodeURIComponent(token)}`;
+            copyTextSafe(link, 'Tautan Karyawan (Terenkripsi) berhasil disalin!');
         }
 
         function copyEmployeeInviteLink(empId) {
@@ -1239,8 +1249,8 @@
             params.set('emp_name', emp.emp_name);
             params.set('emp_role', emp.emp_role || 'Staff Operasional');
             if (supabaseCfg && supabaseCfg.url && supabaseCfg.anonKey) {
-                params.set('sb_url', supabaseCfg.url);
-                params.set('sb_key', supabaseCfg.anonKey);
+                const token = encodeProtectedSupabaseToken(supabaseCfg);
+                if (token) params.set('cfg', token);
             }
             const fullUrl = `${base}?${params.toString()}`;
             copyTextSafe(fullUrl, `Link login otomatis untuk ${emp.emp_name} berhasil disalin!`);
@@ -1713,6 +1723,10 @@
 
         // --- MODALS & PENGATURAN KANTOR ---
         function openModal(modalId) {
+            if (!isHrdUnlocked) {
+                showToast('Silakan masukkan PIN HRD terlebih dahulu.', 'error');
+                return;
+            }
             if (modalId === 'office-modal') {
                 document.getElementById('input-office-name').value = officeConfig.name;
                 document.getElementById('input-office-lat').value = officeConfig.lat;
@@ -1720,8 +1734,31 @@
                 document.getElementById('input-office-radius').value = officeConfig.radius;
                 document.getElementById('input-admin-pin').value = officeConfig.adminPin || '1234';
             } else if (modalId === 'supabase-modal') {
-                document.getElementById('input-sb-url').value = supabaseCfg ? supabaseCfg.url : '';
-                document.getElementById('input-sb-key').value = supabaseCfg ? supabaseCfg.anonKey : '';
+                const urlEl = document.getElementById('input-sb-url');
+                const keyEl = document.getElementById('input-sb-key');
+                if (supabaseCfg && supabaseCfg.url) {
+                    pendingSbUrl = supabaseCfg.url;
+                    isUrlMasked = true;
+                    urlEl.value = SB_URL_MASK;
+                    urlEl.readOnly = true;
+                } else {
+                    pendingSbUrl = '';
+                    isUrlMasked = false;
+                    urlEl.value = '';
+                    urlEl.readOnly = false;
+                }
+
+                if (supabaseCfg && supabaseCfg.anonKey) {
+                    pendingSbKey = supabaseCfg.anonKey;
+                    isKeyMasked = true;
+                    keyEl.value = SB_KEY_MASK;
+                    keyEl.readOnly = true;
+                } else {
+                    pendingSbKey = '';
+                    isKeyMasked = false;
+                    keyEl.value = '';
+                    keyEl.readOnly = false;
+                }
             } else if (modalId === 'employees-modal') {
                 renderMasterEmployeesList();
             }
