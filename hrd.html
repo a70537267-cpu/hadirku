@@ -81,24 +81,31 @@
                 </p>
             </div>
 
-            <form onsubmit="verifyHrdLogin(event)" class="space-y-4">
+            <div class="space-y-4">
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
                         <label for="hrd-pin-input" class="text-xs font-bold text-slate-700">PIN Keamanan HRD</label>
                         <span class="text-[11px] font-mono bg-indigo-50 text-brand-700 px-2 py-0.5 rounded font-semibold">PIN Default: 1234</span>
                     </div>
-                    <input id="hrd-pin-input" type="password" inputmode="numeric" maxlength="16" placeholder="••••" required autofocus class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-center text-lg font-mono tracking-[0.4em] focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    <input id="hrd-pin-input" type="password" inputmode="numeric" maxlength="16" placeholder="••••" autofocus onkeydown="if(event.key==='Enter'){event.preventDefault();verifyHrdLogin();}" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-center text-lg font-mono tracking-[0.4em] focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    <p id="hrd-login-error" class="hidden text-xs font-semibold text-rose-600 mt-1.5 text-center"></p>
                 </div>
 
-                <button type="submit" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2 cursor-pointer">
+                <button type="button" onclick="verifyHrdLogin()" class="w-full py-3 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-xs sm:text-sm shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2 cursor-pointer">
                     <i class="fa-solid fa-unlock-keyhole"></i>
                     <span>Buka Dashboard HRD</span>
                 </button>
-            </form>
+            </div>
 
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-center gap-2 text-xs font-semibold">
-                <span id="login-db-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span id="login-db-label" class="text-slate-600">Siap terhubung ke Supabase Cloud</span>
+            <div class="pt-3 border-t border-slate-100 flex flex-col items-center justify-center gap-2 text-xs font-semibold">
+                <div class="flex items-center gap-2">
+                    <span id="login-db-dot" class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span id="login-db-label" class="text-slate-600">Mode Lokal Siap</span>
+                </div>
+                <button type="button" onclick="openModal('supabase-modal')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-database"></i>
+                    <span>Hubungkan Supabase DB</span>
+                </button>
             </div>
         </div>
     </section>
@@ -317,4 +324,714 @@
         </div>
     </footer>
 
-    <!-
+    <!-- ================= MODALS HRD ================= -->
+
+    <!-- Modal 1: Detail Bukti Foto Selfie & Lokasi GPS -->
+    <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-sm sm:text-base">Bukti Verifikasi Presensi Karyawan</h3>
+                <button type="button" onclick="closeModal('detail-modal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+                <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+                    <img id="detail-photo" src="" alt="Bukti Selfie" class="w-full h-auto object-contain">
+                </div>
+                <div id="detail-info-grid" class="grid grid-cols-2 gap-2.5 text-xs"></div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <a id="detail-gmaps-link" href="#" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-indigo-50 text-brand-700 hover:bg-indigo-100 text-xs font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Google Maps
+                    </a>
+                    <button type="button" onclick="closeModal('detail-modal')" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer">Tutup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 2: Pengaturan Titik Kantor, Radius Geofence & PIN HRD -->
+    <div id="office-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-sm sm:text-base">Pengaturan Kantor & Keamanan HRD</h3>
+                <button type="button" onclick="closeModal('office-modal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form onsubmit="saveOfficeConfig(event)" class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lokasi Kantor</label>
+                    <input id="input-office-name" type="text" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Latitude</label>
+                        <input id="input-office-lat" type="number" step="any" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Longitude</label>
+                        <input id="input-office-lng" type="number" step="any" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Radius Toleransi WFO (Meter)</label>
+                    <input id="input-office-radius" type="number" min="20" max="20000" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Akses Portal HRD</label>
+                    <input id="input-admin-pin" type="text" inputmode="numeric" minlength="4" maxlength="16" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                </div>
+                <button type="button" onclick="detectCurrentLocationForOffice()" class="w-full py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-brand-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <i class="fa-solid fa-crosshairs"></i> Ambil Koordinat GPS Perangkat Ini
+                </button>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('office-modal')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-semibold hover:bg-brand-700 cursor-pointer">Simpan Pengaturan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 3: Koneksi Database Supabase Cloud -->
+    <div id="supabase-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-database text-emerald-600"></i>
+                    <h3 class="font-bold text-slate-900 text-sm sm:text-base">Koneksi Database Supabase</h3>
+                </div>
+                <button type="button" onclick="closeModal('supabase-modal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form onsubmit="saveSupabaseConnection(event)" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+                <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 space-y-2">
+                    <p class="font-bold">Langkah 1: Buat Tabel Otomatis di Supabase</p>
+                    <p class="text-[11px] text-emerald-800">
+                        Ketuk tombol di bawah untuk menyalin skrip SQL, lalu tempel di menu <b>SQL Editor → New Query</b> pada proyek Supabase Anda dan tekan <b>RUN</b>.
+                    </p>
+                    <button type="button" onclick="copySupabaseSetupSQL()" class="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs">
+                        <i class="fa-solid fa-copy"></i> Salin Skrip SQL Setup (1-Klik)
+                    </button>
+                </div>
+
+                <div class="space-y-3">
+                    <p class="text-xs font-bold text-slate-700">Langkah 2: Masukkan Kunci API Supabase</p>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Supabase Project URL</label>
+                        <input id="input-sb-url" type="url" placeholder="https://kodeproyekanda.supabase.co" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Supabase Anon Public Key</label>
+                        <textarea id="input-sb-key" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+                    </div>
+                </div>
+
+                <button type="button" onclick="copyEmployeeAutoSupabaseLink()" class="w-full py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-brand-700 border border-indigo-200 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer">
+                    <i class="fa-solid fa-share-nodes"></i> Salin Link Karyawan (Auto-Supabase)
+                </button>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                    <button type="button" onclick="disconnectSupabase()" class="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">
+                        Putuskan
+                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeModal('supabase-modal')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">Hubungkan Supabase</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 4: Konfirmasi Hapus Log -->
+    <div id="confirm-delete-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl border border-slate-200 p-5 space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-trash-can"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-900 text-sm">Hapus Catatan Presensi?</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Data presensi karyawan ini akan dihapus permanen.</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal('confirm-delete-modal')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
+                <button type="button" id="btn-confirm-delete" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer">Ya, Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * HADIRKU HRD - PORTAL MONITORING PRESENSI & GPS REAL-TIME (SUPABASE READY)
+         * ============================================================================
+         */
+
+        // OPSIONAL: Tempel URL & Anon Key Supabase di sini jika ingin ditanam permanen di file
+        const SUPABASE_DEFAULT_CONFIG = {
+            url: '',
+            anonKey: ''
+        };
+
+        const SUPABASE_SETUP_SQL = `CREATE TABLE IF NOT EXISTS public.office_settings (
+    id BIGINT PRIMARY KEY DEFAULT 1,
+    name TEXT NOT NULL DEFAULT 'Kantor Pusat Solo Baru',
+    lat DOUBLE PRECISION NOT NULL DEFAULT -7.6012,
+    lng DOUBLE PRECISION NOT NULL DEFAULT 110.8185,
+    radius INTEGER NOT NULL DEFAULT 200,
+    admin_pin TEXT NOT NULL DEFAULT '1234',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.office_settings (id, name, lat, lng, radius, admin_pin)
+VALUES (1, 'Kantor Pusat Solo Baru', -7.6012, 110.8185, 200, '1234')
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.attendances (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    attendance_code TEXT NOT NULL,
+    emp_id TEXT NOT NULL,
+    emp_name TEXT NOT NULL,
+    emp_role TEXT NOT NULL DEFAULT 'Karyawan',
+    type TEXT NOT NULL,
+    work_mode TEXT NOT NULL,
+    lat DOUBLE PRECISION NOT NULL,
+    lng DOUBLE PRECISION NOT NULL,
+    distance INTEGER NOT NULL DEFAULT 0,
+    is_inside BOOLEAN NOT NULL DEFAULT FALSE,
+    address TEXT,
+    note TEXT DEFAULT '-',
+    photo_url TEXT NOT NULL,
+    attended_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.live_locations (
+    emp_id TEXT PRIMARY KEY,
+    emp_name TEXT NOT NULL,
+    emp_role TEXT NOT NULL DEFAULT 'Karyawan',
+    work_mode TEXT NOT NULL DEFAULT 'WFO',
+    lat DOUBLE PRECISION NOT NULL,
+    lng DOUBLE PRECISION NOT NULL,
+    accuracy INTEGER NOT NULL DEFAULT 0,
+    distance INTEGER NOT NULL DEFAULT 0,
+    is_inside BOOLEAN NOT NULL DEFAULT FALSE,
+    address TEXT,
+    is_tracking BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.office_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.attendances ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.live_locations ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "allow_all_office" ON public.office_settings;
+CREATE POLICY "allow_all_office" ON public.office_settings FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "allow_all_attendances" ON public.attendances;
+CREATE POLICY "allow_all_attendances" ON public.attendances FOR ALL USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "allow_all_live" ON public.live_locations;
+CREATE POLICY "allow_all_live" ON public.live_locations FOR ALL USING (true) WITH CHECK (true);
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('hadirku-selfies', 'hadirku-selfies', true)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "allow_all_selfies" ON storage.objects;
+CREATE POLICY "allow_all_selfies" ON storage.objects FOR ALL USING (bucket_id = 'hadirku-selfies') WITH CHECK (bucket_id = 'hadirku-selfies');
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'attendances'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.attendances;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'live_locations'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.live_locations;
+    END IF;
+END $$;
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT ALL ON TABLE public.office_settings TO anon, authenticated;
+GRANT ALL ON TABLE public.attendances TO anon, authenticated;
+GRANT ALL ON TABLE public.live_locations TO anon, authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;`;
+
+        // Pengaman Penyimpanan (Mencegah Crash Blank Putih di WebView / Sandboxed Iframe)
+        const memoryFallbackStore = {};
+        function safeGetItem(key) {
+            try {
+                return window.localStorage.getItem(key);
+            } catch (e) {
+                return Object.prototype.hasOwnProperty.call(memoryFallbackStore, key) ? memoryFallbackStore[key] : null;
+            }
+        }
+        function safeSetItem(key, value) {
+            memoryFallbackStore[key] = String(value);
+            try {
+                window.localStorage.setItem(key, String(value));
+            } catch (e) {}
+        }
+        function safeRemoveItem(key) {
+            delete memoryFallbackStore[key];
+            try {
+                window.localStorage.removeItem(key);
+            } catch (e) {}
+        }
+        function safeParseJSON(raw, fallback) {
+            if (!raw) return fallback;
+            try {
+                const parsed = JSON.parse(raw);
+                return parsed !== null ? parsed : fallback;
+            } catch (e) {
+                return fallback;
+            }
+        }
+
+        const STORAGE_KEYS = {
+            office: 'hadirku_mobile_office_v3',
+            logs: 'hadirku_mobile_logs_v3',
+            liveLocations: 'hadirku_live_locations_v3',
+            supabaseCfg: 'hadirku_supabase_cfg_v3'
+        };
+
+        const DEFAULT_OFFICE = {
+            name: 'Kantor Pusat Solo Baru',
+            lat: -7.6012,
+            lng: 110.8185,
+            radius: 200,
+            adminPin: '1234'
+        };
+
+        let officeConfig = safeParseJSON(safeGetItem(STORAGE_KEYS.office), { ...DEFAULT_OFFICE });
+        let attendanceLogs = safeParseJSON(safeGetItem(STORAGE_KEYS.logs), []);
+        let liveLocations = [];
+
+        let supabaseCfg = safeParseJSON(safeGetItem(STORAGE_KEYS.supabaseCfg), null) ||
+            (SUPABASE_DEFAULT_CONFIG.url && SUPABASE_DEFAULT_CONFIG.anonKey ? { ...SUPABASE_DEFAULT_CONFIG } : null);
+        let supabaseClient = null;
+        let isSupabaseConnected = false;
+        let realtimeChannel = null;
+
+        // Sinkronisasi lokal antar-tab browser
+        let localBus = null;
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                localBus = new BroadcastChannel('hadirku_realtime_bus_v3');
+                localBus.onmessage = (event) => {
+                    const msg = event.data;
+                    if (!msg) return;
+
+                    if (msg.type === 'LIVE_UPDATE' && msg.payload) {
+                        upsertLiveLocation(msg.payload);
+                        if (isHrdAuthenticated) {
+                            renderLiveEmployeeMarkers();
+                            renderMonitoredEmployeesGrid();
+                        }
+                    } else if (msg.type === 'ATTENDANCE_ADDED' && msg.payload) {
+                        const idx = attendanceLogs.findIndex(item => item.id === msg.payload.id);
+                        if (idx >= 0) attendanceLogs[idx] = msg.payload;
+                        else attendanceLogs.unshift(msg.payload);
+                        safeSetItem(STORAGE_KEYS.logs, JSON.stringify(attendanceLogs));
+                        if (isHrdAuthenticated) renderAdminDashboard();
+                    }
+                };
+            }
+        } catch (e) {}
+
+        let isHrdAuthenticated = false;
+        let autoRefreshTimer = null;
+        let hasFittedInitialBounds = false;
+
+        let adminMap = null;
+        let adminMarkersLayer = null;
+        let liveMarkersLayer = null;
+        let liveMarkerInstances = {};
+
+        // --- NOTIFIKASI TOAST ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-500',
+                warning: 'bg-amber-500 text-white border-amber-400',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} text-sm mt-0.5 shrink-0"></i>
+                <span class="leading-relaxed">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function copyTextFallback(text) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            tempInput.style.position = 'fixed';
+            tempInput.style.opacity = '0';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+        }
+
+        function copySupabaseSetupSQL() {
+            try {
+                copyTextFallback(SUPABASE_SETUP_SQL);
+                showToast('Skrip SQL Supabase berhasil disalin! Tempel di SQL Editor lalu klik RUN.', 'success');
+            } catch (e) {
+                showToast('Gagal menyalin skrip SQL.', 'error');
+            }
+        }
+
+        function upsertLiveLocation(liveRow) {
+            if (!liveRow || !liveRow.emp_id) return;
+            const idx = liveLocations.findIndex(item => item.emp_id === liveRow.emp_id);
+            if (idx >= 0) {
+                liveLocations[idx] = liveRow;
+            } else {
+                liveLocations.unshift(liveRow);
+            }
+            const localMap = safeParseJSON(safeGetItem(STORAGE_KEYS.liveLocations), {});
+            localMap[liveRow.emp_id] = liveRow;
+            safeSetItem(STORAGE_KEYS.liveLocations, JSON.stringify(localMap));
+        }
+
+        // --- KONEKSI SUPABASE POSTGRESQL + REALTIME ---
+        function formatSupabaseErrorMessage(err) {
+            const rawMsg = String((err && (err.message || err.error_description || err.details)) || err || '');
+            const lower = rawMsg.toLowerCase();
+
+            if (lower.includes('office_settings') || lower.includes('schema cache') || lower.includes('42p01') || lower.includes('does not exist')) {
+                return 'Tabel belum dibuat di Supabase! Klik tombol "Salin Skrip SQL Setup (1-Klik)", tempel di SQL Editor Supabase, lalu tekan RUN.';
+            }
+            if (lower.includes('invalid api key') || lower.includes('jwt') || lower.includes('401') || lower.includes('apikey')) {
+                return 'API Key tidak valid atau terpotong! Pastikan seluruh key (sb_publishable_... atau eyJ...) tersalin utuh.';
+            }
+            if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('load failed')) {
+                return 'Project URL tidak dapat dijangkau! Periksa kembali apakah ada huruf kurang/lebih pada alamat https://...supabase.co Anda.';
+            }
+            if (lower.includes('permission denied') || lower.includes('42501')) {
+                return 'Izin akses tabel ditolak (RLS/Grant). Jalankan ulang Skrip SQL Setup terbaru di SQL Editor Supabase.';
+            }
+            return rawMsg ? `Gagal terhubung: ${rawMsg}` : 'Gagal terhubung ke Supabase. Periksa URL & Key Anda.';
+        }
+
+        async function initSupabaseConnection(silent = false) {
+            if (!supabaseCfg || !supabaseCfg.url || !supabaseCfg.anonKey || !window.supabase) {
+                isSupabaseConnected = false;
+                supabaseClient = null;
+                updateDbStatusUI(false);
+                return false;
+            }
+
+            const cleanUrl = supabaseCfg.url.trim().replace(/\/+$/, '');
+            const cleanKey = supabaseCfg.anonKey.replace(/\s+/g, '');
+            supabaseCfg = { url: cleanUrl, anonKey: cleanKey };
+            safeSetItem(STORAGE_KEYS.supabaseCfg, JSON.stringify(supabaseCfg));
+
+            try {
+                supabaseClient = window.supabase.createClient(cleanUrl, cleanKey);
+                const { data, error } = await supabaseClient
+                    .from('office_settings')
+                    .select('*')
+                    .eq('id', 1)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                isSupabaseConnected = true;
+                if (data) {
+                    officeConfig = {
+                        name: data.name || DEFAULT_OFFICE.name,
+                        lat: parseFloat(data.lat),
+                        lng: parseFloat(data.lng),
+                        radius: parseInt(data.radius, 10) || 200,
+                        adminPin: data.admin_pin || '1234'
+                    };
+                    safeSetItem(STORAGE_KEYS.office, JSON.stringify(officeConfig));
+                    const bannerOffice = document.getElementById('banner-office-name');
+                    if (bannerOffice) bannerOffice.textContent = officeConfig.name;
+                }
+
+                updateDbStatusUI(true);
+                subscribeSupabaseRealtime();
+                await syncFromSupabase(false);
+                if (!silent) showToast('Berhasil terhubung ke database Supabase Cloud!', 'success');
+                return true;
+            } catch (err) {
+                console.warn('Koneksi Supabase gagal:', err);
+                isSupabaseConnected = false;
+                updateDbStatusUI(false);
+                if (!silent) {
+                    showToast(formatSupabaseErrorMessage(err), 'error');
+                }
+                return false;
+            }
+        }
+
+        function subscribeSupabaseRealtime() {
+            if (!supabaseClient) return;
+            if (realtimeChannel) {
+                try { supabaseClient.removeChannel(realtimeChannel); } catch (e) {}
+            }
+
+            realtimeChannel = supabaseClient
+                .channel('hadirku-hrd-realtime')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'attendances' }, async (payload) => {
+                    await syncFromSupabase(false);
+                    if (isHrdAuthenticated && payload.eventType === 'INSERT' && payload.new) {
+                        showToast(`Presensi baru: ${payload.new.emp_name} (${payload.new.type} • ${payload.new.work_mode})`, 'info');
+                    }
+                })
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'live_locations' }, (payload) => {
+                    if (payload.new && payload.new.emp_id) {
+                        upsertLiveLocation(payload.new);
+                        if (isHrdAuthenticated) {
+                            renderLiveEmployeeMarkers();
+                            renderMonitoredEmployeesGrid();
+                        }
+                    }
+                })
+                .subscribe();
+        }
+
+        async function syncFromSupabase(notify = false) {
+            const syncIcon = document.getElementById('sync-icon');
+            if (syncIcon) syncIcon.classList.add('fa-spin');
+
+            try {
+                if (!isSupabaseConnected || !supabaseClient) {
+                    loadLocalLiveLocations();
+                    attendanceLogs = safeParseJSON(safeGetItem(STORAGE_KEYS.logs), attendanceLogs);
+                    if (isHrdAuthenticated) renderAdminDashboard();
+                    if (notify) showToast('Data lokal diperbarui. Hubungkan Supabase DB untuk sinkronisasi online.', 'info');
+                    return;
+                }
+
+                const [attRes, liveRes] = await Promise.all([
+                    supabaseClient
+                        .from('attendances')
+                        .select('*')
+                        .order('attended_at', { ascending: false })
+                        .limit(250),
+                    supabaseClient
+                        .from('live_locations')
+                        .select('*')
+                        .order('updated_at', { ascending: false })
+                ]);
+
+                if (attRes.error) throw attRes.error;
+
+                if (Array.isArray(attRes.data)) {
+                    attendanceLogs = attRes.data.map(row => {
+                        const dt = new Date(row.attended_at);
+                        return {
+                            id: row.attendance_code || ('SB-' + row.id),
+                            dbId: row.id,
+                            empId: row.emp_id,
+                            empName: row.emp_name,
+                            empRole: row.emp_role,
+                            type: row.type,
+                            workMode: row.work_mode,
+                            timestamp: row.attended_at,
+                            dateStr: dt.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
+                            timeStr: dt.toTimeString().slice(0, 5),
+                            fullTimeStr: dt.toTimeString().slice(0, 8),
+                            lat: parseFloat(row.lat),
+                            lng: parseFloat(row.lng),
+                            distance: parseInt(row.distance, 10) || 0,
+                            isInside: Boolean(row.is_inside),
+                            address: row.address || '',
+                            note: row.note || '-',
+                            photo: row.photo_url
+                        };
+                    });
+                    safeSetItem(STORAGE_KEYS.logs, JSON.stringify(attendanceLogs));
+                }
+
+                if (!liveRes.error && Array.isArray(liveRes.data)) {
+                    liveLocations = liveRes.data;
+                }
+
+                if (isHrdAuthenticated) renderAdminDashboard();
+                if (notify) showToast('Data berhasil disinkronkan dari Supabase!', 'success');
+            } catch (err) {
+                if (notify) showToast('Gagal sinkronisasi Supabase: ' + err.message, 'error');
+            } finally {
+                setTimeout(() => { if (syncIcon) syncIcon.classList.remove('fa-spin'); }, 500);
+            }
+        }
+
+        function updateDbStatusUI(connected) {
+            const label = document.getElementById('db-mode-label');
+            const loginLabel = document.getElementById('login-db-label');
+            if (label) {
+                label.textContent = connected ? 'Supabase Cloud' : 'Mode Lokal';
+            }
+            if (loginLabel) {
+                loginLabel.textContent = connected
+                    ? 'Terhubung ke Supabase PostgreSQL & Realtime'
+                    : 'Mode Lokal Siap • Klik "Supabase DB" setelah masuk';
+            }
+        }
+
+        async function saveSupabaseConnection(e) {
+            e.preventDefault();
+            const url = document.getElementById('input-sb-url').value.trim();
+            const anonKey = document.getElementById('input-sb-key').value.trim();
+
+            if (!url || !anonKey) {
+                showToast('Harap isi Project URL dan Anon Public Key Supabase.', 'error');
+                return;
+            }
+
+            supabaseCfg = { url, anonKey };
+            safeSetItem(STORAGE_KEYS.supabaseCfg, JSON.stringify(supabaseCfg));
+
+            const ok = await initSupabaseConnection(false);
+            if (ok) {
+                closeModal('supabase-modal');
+            }
+        }
+
+        function disconnectSupabase() {
+            safeRemoveItem(STORAGE_KEYS.supabaseCfg);
+            if (realtimeChannel && supabaseClient) {
+                try { supabaseClient.removeChannel(realtimeChannel); } catch (e) {}
+            }
+            supabaseCfg = null;
+            supabaseClient = null;
+            isSupabaseConnected = false;
+            updateDbStatusUI(false);
+            closeModal('supabase-modal');
+            showToast('Koneksi Supabase diputus.', 'info');
+        }
+
+        function copyEmployeeAutoSupabaseLink() {
+            const urlVal = (document.getElementById('input-sb-url')?.value || supabaseCfg?.url || '').trim();
+            const keyVal = (document.getElementById('input-sb-key')?.value || supabaseCfg?.anonKey || '').trim();
+
+            if (!urlVal || !keyVal) {
+                showToast('Isi Project URL & Anon Public Key Supabase terlebih dahulu.', 'warning');
+                return;
+            }
+
+            try {
+                const currentPath = window.location.href.split('?')[0];
+                const employeePage = currentPath.replace(/hrd\.html$/i, 'karyawan.html');
+                const shareUrl = `${employeePage}?sb_url=${encodeURIComponent(urlVal)}&sb_key=${encodeURIComponent(keyVal)}`;
+
+                copyTextFallback(shareUrl);
+                showToast('Link Karyawan (Auto-Supabase) berhasil disalin! Bagikan ke tim Anda.', 'success');
+            } catch (err) {
+                showToast('Gagal menyalin tautan.', 'error');
+            }
+        }
+
+        function loadLocalLiveLocations() {
+            const rawMap = safeParseJSON(safeGetItem(STORAGE_KEYS.liveLocations), {});
+            liveLocations = Object.values(rawMap).filter(item => item && item.emp_id);
+        }
+
+        // --- AUTENTIKASI PORTAL HRD ---
+        function verifyHrdLogin(e) {
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+
+            try {
+                const pinInput = document.getElementById('hrd-pin-input');
+                const errorEl = document.getElementById('hrd-login-error');
+                const enteredPin = (pinInput ? pinInput.value : '').trim();
+                const expectedPin = String(officeConfig.adminPin || '1234').trim() || '1234';
+
+                if (!enteredPin) {
+                    if (errorEl) {
+                        errorEl.textContent = 'Masukkan PIN terlebih dahulu (Default: 1234).';
+                        errorEl.classList.remove('hidden');
+                    }
+                    showToast('Masukkan PIN terlebih dahulu (Default: 1234).', 'warning');
+                    if (pinInput) pinInput.focus();
+                    return;
+                }
+
+                if (enteredPin !== expectedPin) {
+                    if (errorEl) {
+                        errorEl.textContent = 'PIN Keamanan HRD salah! Gunakan PIN default: 1234.';
+                        errorEl.classList.remove('hidden');
+                    }
+                    showToast('PIN Keamanan HRD salah! Default: 1234.', 'error');
+                    if (pinInput) {
+                        pinInput.value = '';
+                        pinInput.focus();
+                    }
+                    return;
+                }
+
+                if (errorEl) errorEl.classList.add('hidden');
+                if (pinInput) pinInput.value = '';
+                isHrdAuthenticated = true;
+
+                document.getElementById('hrd-login-screen').classList.add('hidden');
+                document.getElementById('hrd-header').classList.remove('hidden');
+                document.getElementById('hrd-main').classList.remove('hidden');
+                document.getElementById('hrd-footer').classList.remove('hidden');
+                document.getElementById('banner-office-name').textContent = officeConfig.name;
+
+                loadLocalLiveLocations();
+                if (!adminMap) initAdminMap();
+                setTimeout(() => {
+                    if (adminMap) adminMap.invalidateSize();
+                    renderAdminDashboard();
+                    if (isSupabaseConnected) syncFromSupabase(false);
+                }, 150);
+
+                if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+                autoRefreshTimer = setInterval(() => {
+                    if (isHrdAuthenticated) {
+                        if (isSupabaseConnected) {
+                            syncFromSupabase(false);
+                        } else {
+                            loadLocalLiveLocations();
+                            renderMonitoredEmployeesGrid();
+                            renderLiveEmployeeMarkers();
+                        }
+                    }
+                }, 12000);
+
+                showToast('Selamat datang di Portal Admin HRD.', 'success');
+            } catch (err) {
+                console.error('Error saat login HRD:', err);
+                showToast('Terjadi kendala saat membuka dashboard: ' + err.message, 'error');
+            }
+        }
+
+        function lockHrdPortal() {
+// ... existing code ... -->
+```
