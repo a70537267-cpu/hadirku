@@ -1,4 +1,4 @@
-```html
+```By KARYACODE
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -139,12 +139,7 @@
                 </div>
             </div>
 
-            <!-- Kontrol Profil & Koneksi Supabase -->
-            <div class="flex items-center gap-2">
-                <button type="button" onclick="openModal('supabase-modal')" class="p-2 sm:px-3 sm:py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Koneksi Database Supabase">
-                    <i class="fa-solid fa-database"></i>
-                    <span class="hidden md:inline">Supabase DB</span>
-            <!-- Kontrol Profil Karyawan (Menu Supabase DB Disembunyikan dari Karyawan) -->
+            <!-- Kontrol Profil Karyawan -->
             <div class="flex items-center gap-2">
                 <button type="button" onclick="openModal('profile-modal')" class="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/70 transition cursor-pointer text-left" title="Ubah Identitas Karyawan">
                     <div id="header-avatar" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
@@ -1739,13 +1734,24 @@
         // --- INISIALISASI APLIKASI KARYAWAN (AUTO-SUPABASE & AUTO-LOGIN) ---
         window.addEventListener('DOMContentLoaded', async () => {
             try {
-                // Tangkap konfigurasi Supabase & data karyawan otomatis dari tautan HRD
+                // Tangkap konfigurasi Supabase (terenkripsi maupun standar) & data karyawan otomatis dari tautan HRD
                 const params = new URLSearchParams(window.location.search);
-                const paramUrl = (params.get('sb_url') || '').trim();
-                const paramKey = (params.get('sb_key') || '').trim();
-                if (paramUrl && paramKey) {
-                    supabaseCfg = { url: paramUrl, anonKey: paramKey };
-                    safeSetItem(STORAGE_KEYS.supabaseCfg, JSON.stringify(supabaseCfg));
+                const encodedCfg = (params.get('cfg') || '').trim();
+                if (encodedCfg) {
+                    try {
+                        const decoded = JSON.parse(atob(encodedCfg));
+                        if (decoded && decoded.u && decoded.k) {
+                            supabaseCfg = { url: String(decoded.u).trim(), anonKey: String(decoded.k).trim() };
+                            safeSetItem(STORAGE_KEYS.supabaseCfg, JSON.stringify(supabaseCfg));
+                        }
+                    } catch (decodeErr) {}
+                } else {
+                    const paramUrl = (params.get('sb_url') || '').trim();
+                    const paramKey = (params.get('sb_key') || '').trim();
+                    if (paramUrl && paramKey) {
+                        supabaseCfg = { url: paramUrl, anonKey: paramKey };
+                        safeSetItem(STORAGE_KEYS.supabaseCfg, JSON.stringify(supabaseCfg));
+                    }
                 }
 
                 const paramEmpId = (params.get('emp_id') || '').trim().toUpperCase();
@@ -1754,6 +1760,11 @@
                 if (paramEmpId && paramEmpName) {
                     employee = { id: paramEmpId, name: paramEmpName, role: paramEmpRole };
                     safeSetItem(STORAGE_KEYS.employee, JSON.stringify(employee));
+                }
+
+                // Bersihkan parameter sensitif dari address bar browser setelah tersimpan
+                if (window.history && window.history.replaceState && window.location.search) {
+                    window.history.replaceState({}, document.title, window.location.pathname);
                 }
 
                 if (employee && employee.id && employee.name) {
