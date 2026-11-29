@@ -1,4 +1,4 @@
-```By KARYACODE
+By Karyacode
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -132,7 +132,7 @@
                         <h1 class="font-extrabold text-base sm:text-lg text-slate-900 tracking-tight leading-none">HadirKu</h1>
                         <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                             <span id="db-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <span id="db-mode-label">Mode Lokal</span>
+                            <span id="db-mode-label">Siap Absen</span>
                         </span>
                     </div>
                     <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5">Presensi GPS Real-Time & Foto Selfie</p>
@@ -335,15 +335,20 @@
                         </p>
                     </div>
 
-                    <!-- Form Mode Kehadiran & Catatan -->
+                    <!-- Form Mode Kehadiran (Ditetapkan HRD) & Catatan -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label for="work-mode" class="block text-xs font-semibold text-slate-700 mb-1">Mode Kehadiran</label>
-                            <select id="work-mode" onchange="evaluateGeofence(); broadcastLiveLocation(true);" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-brand-500 focus:outline-none">
-                                <option value="WFO">WFO (Di Kantor)</option>
-                                <option value="WFH">WFH (Work From Home)</option>
-                                <option value="DINAS">Dinas Luar / Klien</option>
-                            </select>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-xs font-semibold text-slate-700">Mode Kehadiran</label>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-brand-700 border border-indigo-200 flex items-center gap-1">
+                                    <i class="fa-solid fa-lock text-[9px]"></i> Diatur HRD
+                                </span>
+                            </div>
+                            <input type="hidden" id="work-mode" value="WFO">
+                            <div id="work-mode-display" class="w-full px-3 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 text-xs font-bold text-indigo-950 flex items-center justify-between select-none">
+                                <span id="work-mode-label">WFO (Di Kantor)</span>
+                                <i id="work-mode-icon" class="fa-solid fa-building-user text-brand-600"></i>
+                            </div>
                         </div>
                         <div>
                             <label for="attendance-note" class="block text-xs font-semibold text-slate-700 mb-1">Catatan (Opsional)</label>
@@ -393,7 +398,7 @@
         <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
             <p>&copy; 2026 HadirKu • Aplikasi Presensi Mandiri Karyawan.</p>
             <p class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Mendukung Supabase PostgreSQL, Storage & Realtime.
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Mode kehadiran dikelola oleh Admin HRD.
             </p>
         </div>
     </footer>
@@ -465,7 +470,7 @@
     <script>
         /**
          * ============================================================================
-         * HADIRKU KARYAWAN - LOGIN OTOMATIS + LIVE GPS + SUPABASE CLOUD (LENGKAP)
+         * HADIRKU KARYAWAN - LOGIN OTOMATIS + LIVE GPS + MODE DIATUR HRD (LENGKAP)
          * ============================================================================
          */
 
@@ -474,7 +479,6 @@
             anonKey: ''
         };
 
-        // Pengaman Penyimpanan (Mencegah Crash Blank Putih di WebView / Sandboxed Iframe)
         const memoryFallbackStore = {};
         function safeGetItem(key) {
             try {
@@ -518,19 +522,19 @@
             name: 'Kantor Pusat Solo Baru',
             lat: -7.6012,
             lng: 110.8185,
-            radius: 200
+            radius: 200,
+            defaultWorkMode: 'WFO'
         };
 
         let employee = safeParseJSON(safeGetItem(STORAGE_KEYS.employee), null);
         let officeConfig = safeParseJSON(safeGetItem(STORAGE_KEYS.office), { ...DEFAULT_OFFICE });
         let attendanceLogs = safeParseJSON(safeGetItem(STORAGE_KEYS.logs), []);
-
         let supabaseCfg = safeParseJSON(safeGetItem(STORAGE_KEYS.supabaseCfg), null) ||
             (SUPABASE_DEFAULT_CONFIG.url && SUPABASE_DEFAULT_CONFIG.anonKey ? { ...SUPABASE_DEFAULT_CONFIG } : null);
         let supabaseClient = null;
         let isSupabaseConnected = false;
+        let empRealtimeChannel = null;
 
-        // Channel sinkronisasi instan lokal antar-tab
         let localBus = null;
         try {
             if (typeof BroadcastChannel !== 'undefined') {
@@ -590,7 +594,7 @@
             toast.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-300 ${styles[type] || styles.info}`;
             toast.innerHTML = `
                 <i class="fa-solid ${icons[type] || icons.info} text-sm mt-0.5 shrink-0"></i>
-                <span class="leading-relaxed">${message}</span>
+                <span class="leading-relaxed">${escapeHtml(message)}</span>
             `;
 
             container.appendChild(toast);
@@ -600,23 +604,16 @@
             }, 3500);
         }
 
-        // --- KONEKSI SUPABASE POSTGRESQL & STORAGE ---
-        function formatSupabaseErrorMessage(err) {
-            const rawMsg = String((err && (err.message || err.error_description || err.details)) || err || '');
-            const lower = rawMsg.toLowerCase();
-
-            if (lower.includes('office_settings') || lower.includes('schema cache') || lower.includes('42p01') || lower.includes('does not exist')) {
-                return 'Tabel database belum dibuat di Supabase! Minta HRD menjalankan Skrip SQL Setup di Supabase.';
-            }
-            if (lower.includes('invalid api key') || lower.includes('jwt') || lower.includes('401') || lower.includes('apikey')) {
-                return 'API Key Supabase tidak valid atau terpotong.';
-            }
-            if (lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('load failed')) {
-                return 'Project URL Supabase tidak dapat dijangkau! Periksa kembali alamat URL-nya.';
-            }
-            return rawMsg ? `Gagal terhubung: ${rawMsg}` : 'Gagal terhubung ke Supabase. Pastikan URL & Key benar.';
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
+        // --- KONEKSI SUPABASE POSTGRESQL & STORAGE ---
         async function initSupabaseConnection(silent = false) {
             if (!supabaseCfg || !supabaseCfg.url || !supabaseCfg.anonKey || !window.supabase) {
                 isSupabaseConnected = false;
@@ -646,7 +643,8 @@
                         name: data.name || DEFAULT_OFFICE.name,
                         lat: parseFloat(data.lat),
                         lng: parseFloat(data.lng),
-                        radius: parseInt(data.radius, 10) || 200
+                        radius: parseInt(data.radius, 10) || 200,
+                        defaultWorkMode: data.default_work_mode || officeConfig.defaultWorkMode || 'WFO'
                     };
                     safeSetItem(STORAGE_KEYS.office, JSON.stringify(officeConfig));
                     updateOfficeOnMap();
@@ -656,17 +654,16 @@
                 }
 
                 updateDbStatusUI(true);
+                setupEmployeeRealtimeSync();
+                await syncAssignedWorkMode(false);
                 await syncMyHistoryFromSupabase();
                 broadcastLiveLocation(true);
-                if (!silent) showToast('Terhubung ke Supabase Cloud!', 'success');
+                if (!silent) showToast('Terhubung ke sistem HRD!', 'success');
                 return true;
             } catch (err) {
                 console.warn('Koneksi Supabase gagal:', err);
                 isSupabaseConnected = false;
                 updateDbStatusUI(false);
-                if (!silent) {
-                    showToast(formatSupabaseErrorMessage(err), 'error');
-                }
                 return false;
             }
         }
@@ -723,6 +720,110 @@
             }
         }
 
+        function applyAssignedWorkMode(mode, notify = false) {
+            const validMode = ['WFO', 'WFH', 'DINAS'].includes(mode) ? mode : 'WFO';
+            const inputEl = document.getElementById('work-mode');
+            const labelEl = document.getElementById('work-mode-label');
+            const iconEl = document.getElementById('work-mode-icon');
+            const boxEl = document.getElementById('work-mode-display');
+
+            const prevMode = inputEl ? inputEl.value : 'WFO';
+            if (inputEl) inputEl.value = validMode;
+
+            const modeMeta = {
+                WFO: {
+                    text: 'WFO (Di Kantor)',
+                    icon: 'fa-solid fa-building-user text-brand-600',
+                    box: 'w-full px-3 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 text-xs font-bold text-indigo-950 flex items-center justify-between select-none'
+                },
+                WFH: {
+                    text: 'WFH (Work From Home)',
+                    icon: 'fa-solid fa-house-laptop text-emerald-600',
+                    box: 'w-full px-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 text-xs font-bold text-emerald-950 flex items-center justify-between select-none'
+                },
+                DINAS: {
+                    text: 'Dinas Luar / Klien',
+                    icon: 'fa-solid fa-briefcase text-amber-600',
+                    box: 'w-full px-3 py-2.5 rounded-xl border border-amber-200 bg-amber-50/70 text-xs font-bold text-amber-950 flex items-center justify-between select-none'
+                }
+            };
+
+            const meta = modeMeta[validMode] || modeMeta.WFO;
+            if (labelEl) labelEl.textContent = meta.text;
+            if (iconEl) iconEl.className = meta.icon;
+            if (boxEl) boxEl.className = meta.box;
+
+            if (employee) {
+                employee.workMode = validMode;
+                safeSetItem(STORAGE_KEYS.employee, JSON.stringify(employee));
+            }
+
+            evaluateGeofence();
+
+            if (notify && prevMode !== validMode) {
+                showToast(`Mode kehadiran Anda diperbarui oleh HRD menjadi: ${meta.text}`, 'info');
+            }
+        }
+
+        async function syncAssignedWorkMode(notify = false) {
+            if (!employee || !employee.id) return;
+
+            const localMaster = safeParseJSON(safeGetItem(STORAGE_KEYS.employeesMaster), []);
+            const localOffice = safeParseJSON(safeGetItem(STORAGE_KEYS.office), officeConfig);
+            const foundLocalEmp = localMaster.find(item => (item.emp_id || '').toUpperCase() === employee.id.toUpperCase());
+
+            let resolvedMode = (foundLocalEmp && foundLocalEmp.work_mode) ||
+                employee.workMode ||
+                (localOffice && localOffice.defaultWorkMode) ||
+                'WFO';
+
+            if (isSupabaseConnected && supabaseClient) {
+                try {
+                    const [empRes, officeRes, liveRes] = await Promise.all([
+                        supabaseClient.from('employees').select('work_mode').eq('emp_id', employee.id).maybeSingle(),
+                        supabaseClient.from('office_settings').select('default_work_mode').eq('id', 1).maybeSingle(),
+                        supabaseClient.from('live_locations').select('work_mode').eq('emp_id', employee.id).maybeSingle()
+                    ]);
+
+                    if (officeRes && officeRes.data && officeRes.data.default_work_mode) {
+                        officeConfig.defaultWorkMode = officeRes.data.default_work_mode;
+                        safeSetItem(STORAGE_KEYS.office, JSON.stringify(officeConfig));
+                    }
+
+                    if (empRes && empRes.data && empRes.data.work_mode) {
+                        resolvedMode = empRes.data.work_mode;
+                    } else if (liveRes && liveRes.data && liveRes.data.work_mode) {
+                        resolvedMode = liveRes.data.work_mode;
+                    } else if (officeConfig.defaultWorkMode) {
+                        resolvedMode = officeConfig.defaultWorkMode;
+                    }
+                } catch (e) {}
+            }
+
+            applyAssignedWorkMode(resolvedMode, notify);
+        }
+
+        function setupEmployeeRealtimeSync() {
+            if (!supabaseClient || !employee) return;
+            try {
+                if (empRealtimeChannel) {
+                    supabaseClient.removeChannel(empRealtimeChannel);
+                }
+                empRealtimeChannel = supabaseClient
+                    .channel('hadirku-emp-mode-sync')
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'employees' }, () => {
+                        syncAssignedWorkMode(true);
+                    })
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'office_settings' }, () => {
+                        syncAssignedWorkMode(true);
+                    })
+                    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'live_locations' }, () => {
+                        syncAssignedWorkMode(true);
+                    })
+                    .subscribe();
+            } catch (e) {}
+        }
+
         async function lookupRegisteredEmployeeByNip(rawNip) {
             const nip = (rawNip || '').trim().toUpperCase();
             if (nip.length < 3) return;
@@ -750,35 +851,6 @@
             }
         }
 
-        async function saveSupabaseConnection(e) {
-            e.preventDefault();
-            const url = document.getElementById('input-sb-url').value.trim();
-            const anonKey = document.getElementById('input-sb-key').value.trim();
-
-            if (!url || !anonKey) {
-                showToast('Harap isi Project URL dan Anon Public Key Supabase.', 'error');
-                return;
-            }
-
-            supabaseCfg = { url, anonKey };
-            safeSetItem(STORAGE_KEYS.supabaseCfg, JSON.stringify(supabaseCfg));
-
-            const ok = await initSupabaseConnection(false);
-            if (ok) {
-                closeModal('supabase-modal');
-            }
-        }
-
-        function disconnectSupabase() {
-            safeRemoveItem(STORAGE_KEYS.supabaseCfg);
-            supabaseCfg = null;
-            supabaseClient = null;
-            isSupabaseConnected = false;
-            updateDbStatusUI(false);
-            closeModal('supabase-modal');
-            showToast('Koneksi Supabase diputus.', 'info');
-        }
-
         // --- ALUR LOGIN OTOMATIS KARYAWAN ---
         async function enterEmployeeDashboard(isAuto = false) {
             document.getElementById('employee-login-screen').classList.add('hidden');
@@ -788,14 +860,17 @@
 
             startLiveClock();
             updateEmployeeUI();
+            applyAssignedWorkMode(employee.workMode || officeConfig.defaultWorkMode || 'WFO', false);
             if (!map) initMap();
             startRealtimeGPSWatcher(false);
             initCamera();
             renderAttendanceLogs();
             await initSupabaseConnection(true);
+            await syncAssignedWorkMode(false);
 
             if (heartbeatTimer) clearInterval(heartbeatTimer);
-            heartbeatTimer = setInterval(() => {
+            heartbeatTimer = setInterval(async () => {
+                await syncAssignedWorkMode(true);
                 broadcastLiveLocation(true);
             }, 15000);
 
@@ -816,7 +891,11 @@
                 return;
             }
 
-            employee = { id, name, role };
+            const localMaster = safeParseJSON(safeGetItem(STORAGE_KEYS.employeesMaster), []);
+            const foundLocal = localMaster.find(item => (item.emp_id || '').toUpperCase() === id);
+            const assignedMode = (foundLocal && foundLocal.work_mode) || officeConfig.defaultWorkMode || 'WFO';
+
+            employee = { id, name, role, workMode: assignedMode };
             safeSetItem(STORAGE_KEYS.employee, JSON.stringify(employee));
             enterEmployeeDashboard(false);
             showToast(`Selamat datang, ${employee.name}! Lokasi Anda otomatis terpantau HRD.`, 'success');
@@ -1162,7 +1241,7 @@
             });
 
             officeMarker = L.marker([officeConfig.lat, officeConfig.lng], { icon: officeIcon })
-                .bindPopup(`<b>${officeConfig.name}</b><br>Radius WFO: ${officeConfig.radius}m`)
+                .bindPopup(`<b>${escapeHtml(officeConfig.name)}</b><br>Radius WFO: ${officeConfig.radius}m`)
                 .addTo(map);
 
             officeCircle = L.circle([officeConfig.lat, officeConfig.lng], {
@@ -1282,7 +1361,7 @@
                 : `${distance} meter`;
             document.getElementById('gps-address-text').innerHTML = `
                 <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 shrink-0"></i>
-                <span>${currentGPS.address}</span>
+                <span>${escapeHtml(currentGPS.address)}</span>
             `;
 
             evaluateGeofence();
@@ -1298,7 +1377,7 @@
                             currentGPS.address = data.display_name;
                             document.getElementById('gps-address-text').innerHTML = `
                                 <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 shrink-0"></i>
-                                <span>${currentGPS.address}</span>
+                                <span>${escapeHtml(currentGPS.address)}</span>
                             `;
                             broadcastLiveLocation(true);
                         }
@@ -1352,7 +1431,7 @@
         function evaluateGeofence() {
             if (currentGPS.distance === null) return;
             const badge = document.getElementById('geofence-badge');
-            const workMode = document.getElementById('work-mode').value;
+            const workMode = document.getElementById('work-mode')?.value || 'WFO';
 
             if (currentGPS.isInside) {
                 badge.textContent = `✓ Dalam Radius (${currentGPS.distance}m)`;
@@ -1416,7 +1495,7 @@
                 return;
             }
 
-            const workMode = document.getElementById('work-mode').value;
+            const workMode = document.getElementById('work-mode')?.value || 'WFO';
             if (workMode === 'WFO' && !currentGPS.isInside) {
                 showToast(`Gagal! Untuk WFO, Anda harus berada dalam radius ${officeConfig.radius}m dari kantor (Jarak saat ini: ${currentGPS.distance}m).`, 'error');
                 return;
@@ -1554,7 +1633,7 @@
                 listContainer.innerHTML = `
                     <div class="p-10 text-center text-slate-400 text-sm">
                         <i class="fa-regular fa-folder-open text-3xl mb-2 block"></i>
-                        Belum ada riwayat presensi untuk <strong>${employee.name}</strong>.
+                        Belum ada riwayat presensi untuk <strong>${escapeHtml(employee.name)}</strong>.
                     </div>
                 `;
                 return;
@@ -1570,38 +1649,38 @@
                 return `
                     <div class="p-4 sm:px-6 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="flex items-start sm:items-center gap-3.5">
-                            <button type="button" onclick="viewAttendanceDetail('${log.id}')" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-slate-200 shrink-0 group cursor-pointer shadow-sm">
-                                <img src="${log.photo}" alt="Selfie ${log.type}" class="w-full h-full object-cover group-hover:scale-105 transition">
+                            <button type="button" onclick="viewAttendanceDetail('${escapeHtml(log.id)}')" class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-slate-200 shrink-0 group cursor-pointer shadow-sm">
+                                <img src="${escapeHtml(log.photo)}" alt="Selfie" class="w-full h-full object-cover group-hover:scale-105 transition">
                             </button>
 
                             <div class="space-y-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeClass}">
-                                        <i class="fa-solid ${iconClass}"></i> ${log.type}
+                                        <i class="fa-solid ${iconClass}"></i> ${escapeHtml(log.type)}
                                     </span>
                                     <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                                        ${log.workMode}
+                                        ${escapeHtml(log.workMode)}
                                     </span>
                                     <span class="text-xs font-bold text-slate-900 font-mono">
-                                        ${log.fullTimeStr} WIB
+                                        ${escapeHtml(log.fullTimeStr)} WIB
                                     </span>
-                                    <span class="text-xs text-slate-500">• ${log.dateStr}</span>
+                                    <span class="text-xs text-slate-500">• ${escapeHtml(log.dateStr)}</span>
                                 </div>
 
                                 <p class="text-xs text-slate-600 line-clamp-1">
                                     <i class="fa-solid fa-location-dot text-brand-500 mr-1"></i>
-                                    ${log.address}
+                                    ${escapeHtml(log.address)}
                                 </p>
 
                                 <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
                                     <span>Jarak Kantor: <strong class="text-slate-700">${log.distance}m</strong></span>
-                                    ${log.note && log.note !== '-' ? `<span>Catatan: <em class="text-slate-700">"${log.note}"</em></span>` : ''}
+                                    ${log.note && log.note !== '-' ? `<span>Catatan: <em class="text-slate-700">"${escapeHtml(log.note)}"</em></span>` : ''}
                                 </div>
                             </div>
                         </div>
 
                         <div class="flex items-center justify-end gap-2 shrink-0">
-                            <button type="button" onclick="viewAttendanceDetail('${log.id}')" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-white hover:border-brand-300 text-slate-700 hover:text-brand-600 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+                            <button type="button" onclick="viewAttendanceDetail('${escapeHtml(log.id)}')" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-white hover:border-brand-300 text-slate-700 hover:text-brand-600 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
                                 <i class="fa-regular fa-eye"></i>
                                 <span>Lihat Bukti</span>
                             </button>
@@ -1637,15 +1716,15 @@
             document.getElementById('detail-info-grid').innerHTML = `
                 <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
                     <span class="text-[11px] text-slate-400 block">Karyawan</span>
-                    <span class="font-bold text-slate-900">${log.empName} (${log.empId})</span>
+                    <span class="font-bold text-slate-900">${escapeHtml(log.empName)} (${escapeHtml(log.empId)})</span>
                 </div>
                 <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
                     <span class="text-[11px] text-slate-400 block">Jenis & Mode</span>
-                    <span class="font-bold text-brand-700">${log.type} • ${log.workMode}</span>
+                    <span class="font-bold text-brand-700">${escapeHtml(log.type)} • ${escapeHtml(log.workMode)}</span>
                 </div>
                 <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
                     <span class="text-[11px] text-slate-400 block">Waktu Tercatat</span>
-                    <span class="font-mono font-semibold text-slate-800">${log.dateStr}, ${log.fullTimeStr} WIB</span>
+                    <span class="font-mono font-semibold text-slate-800">${escapeHtml(log.dateStr)}, ${escapeHtml(log.fullTimeStr)} WIB</span>
                 </div>
                 <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
                     <span class="text-[11px] text-slate-400 block">Jarak dari Kantor</span>
@@ -1653,7 +1732,7 @@
                 </div>
                 <div class="col-span-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
                     <span class="text-[11px] text-slate-400 block">Alamat & Koordinat GPS</span>
-                    <span class="font-medium text-slate-800">${log.address}</span>
+                    <span class="font-medium text-slate-800">${escapeHtml(log.address)}</span>
                     <span class="font-mono text-[11px] text-slate-500 block mt-0.5">${log.lat}, ${log.lng}</span>
                 </div>
             `;
@@ -1666,10 +1745,12 @@
             employee = {
                 id: document.getElementById('input-emp-id').value.trim().toUpperCase(),
                 name: document.getElementById('input-emp-name').value.trim(),
-                role: document.getElementById('input-emp-role').value.trim()
+                role: document.getElementById('input-emp-role').value.trim(),
+                workMode: employee ? employee.workMode : (officeConfig.defaultWorkMode || 'WFO')
             };
             safeSetItem(STORAGE_KEYS.employee, JSON.stringify(employee));
             updateEmployeeUI();
+            syncAssignedWorkMode(false);
             renderAttendanceLogs();
             broadcastLiveLocation(true);
             closeModal('profile-modal');
@@ -1734,7 +1815,6 @@
         // --- INISIALISASI APLIKASI KARYAWAN (AUTO-SUPABASE & AUTO-LOGIN) ---
         window.addEventListener('DOMContentLoaded', async () => {
             try {
-                // Tangkap konfigurasi Supabase (terenkripsi maupun standar) & data karyawan otomatis dari tautan HRD
                 const params = new URLSearchParams(window.location.search);
                 const encodedCfg = (params.get('cfg') || '').trim();
                 if (encodedCfg) {
@@ -1757,23 +1837,34 @@
                 const paramEmpId = (params.get('emp_id') || '').trim().toUpperCase();
                 const paramEmpName = (params.get('emp_name') || '').trim();
                 const paramEmpRole = (params.get('emp_role') || '').trim() || 'Staff Operasional';
+                const paramWorkMode = (params.get('work_mode') || '').trim().toUpperCase();
                 if (paramEmpId && paramEmpName) {
-                    employee = { id: paramEmpId, name: paramEmpName, role: paramEmpRole };
+                    employee = {
+                        id: paramEmpId,
+                        name: paramEmpName,
+                        role: paramEmpRole,
+                        workMode: ['WFO', 'WFH', 'DINAS'].includes(paramWorkMode) ? paramWorkMode : (officeConfig.defaultWorkMode || 'WFO')
+                    };
                     safeSetItem(STORAGE_KEYS.employee, JSON.stringify(employee));
                 }
 
-                // Bersihkan parameter sensitif dari address bar browser setelah tersimpan
-                if (window.history && window.history.replaceState && window.location.search) {
+                if (window.location.search && window.history && window.history.replaceState) {
                     window.history.replaceState({}, document.title, window.location.pathname);
                 }
+
+                window.addEventListener('storage', (event) => {
+                    if (event.key === STORAGE_KEYS.employeesMaster || event.key === STORAGE_KEYS.office || event.key === STORAGE_KEYS.liveLocations) {
+                        syncAssignedWorkMode(true);
+                    }
+                });
 
                 if (employee && employee.id && employee.name) {
                     await enterEmployeeDashboard(true);
                 } else {
                     await initSupabaseConnection(true);
                 }
-            } catch (e) {
-                console.warn('Init error:', e);
+            } catch (initErr) {
+                console.warn('Inisialisasi karyawan:', initErr);
             }
         });
     </script>
